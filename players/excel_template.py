@@ -11,7 +11,7 @@ def template_headers():
     return [
         ('name', _("Name")),
         ('gender', _("Gender")),
-        ('age', _("Age")),
+        ('birth_year', _("Year of birth")),
         ('division', _("Age group")),
         ('school', _("School / club")),
     ]
@@ -27,7 +27,7 @@ def build_player_template(owner):
     ws.title = _("Players")[:31]
     head_fill = PatternFill('solid', fgColor='111111')
     head_font = Font(bold=True, color='FFFFFF')
-    widths = [32, 10, 8, 18, 30]
+    widths = [32, 10, 16, 18, 30]
     for i, ((_f, label), w) in enumerate(zip(template_headers(), widths), start=1):
         c = ws.cell(row=1, column=i, value=label)
         c.fill, c.font = head_fill, head_font
@@ -58,11 +58,11 @@ def build_player_template(owner):
         _("One row per player. Do not change the titles of the first row."),
         _("Name: first name and surnames (required)."),
         _("Gender: M (male) or F (female) (required)."),
-        _("Age: optional."),
+        _("Year of birth: optional, but it helps to recognise the player in the next tournaments."),
         _("Age group: choose it from the list (e.g. Benjamí, Aleví…)."),
         _("School / club: the school or club the player represents. Leave it empty if they play independently."),
         "",
-        _("Then upload the file from Players → Upload Excel."),
+        _("Then upload the file from the tournament: Registrations → Upload Excel."),
     ]
     for r, line in enumerate(lines, start=1):
         c = help_ws.cell(row=r, column=1, value=line)

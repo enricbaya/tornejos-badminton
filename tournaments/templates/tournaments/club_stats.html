@@ -31,6 +31,7 @@
     <h1>📊 {% blocktrans %}Statistics · season {{ season }}{% endblocktrans %}</h1>
     <div style="color:#64748b; font-size:0.85rem;">{% trans "School year from September to August. Demo tournaments are not counted." %}</div>
   </div>
+  {% if tournaments %}<a href="{% url 'player_results' %}?season={{ season_start|date:'Y-m-d' }}" class="btn btn-primary">🏆 {% trans "Overall result by age group and gender" %}</a>{% endif %}
   {% if seasons|length > 1 %}
   <div class="st-seasons">{% for s in seasons %}<a href="?season={{ s.start|date:'Y-m-d' }}" class="{% if s.label == season %}on{% endif %}">{{ s.label }}</a>{% endfor %}</div>
   {% endif %}

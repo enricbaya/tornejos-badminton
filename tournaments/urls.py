@@ -6,6 +6,7 @@ from . import final_views
 from . import registration_views
 from . import planb_views
 from . import stats_views
+from . import copy_views, roster_views, season_results
 
 urlpatterns = [
     path('<int:pk>/plan-b/', planb_views.tournament_planb, name='tournament_planb'),
@@ -14,6 +15,10 @@ urlpatterns = [
     path('match/<int:pk>/quick-result/', planb_views.match_quick_result, name='match_quick_result'),
     path('stats/', stats_views.club_stats, name='club_stats'),
     path('<int:pk>/school-report/', stats_views.tournament_school_report, name='tournament_school_report'),
+    path('stats/players/', season_results.player_results, name='player_results'),
+    path('<int:pk>/copy/', copy_views.tournament_copy, name='tournament_copy'),
+    path('<int:pk>/registrations/excel/', roster_views.roster_upload, name='roster_upload'),
+    path('<int:pk>/registrations/excel/review/', roster_views.roster_review, name='roster_review'),
     path('demo/create/', stats_views.demo_create, name='demo_create'),
     path('demo/delete/', stats_views.demo_delete, name='demo_delete'),
     path('', views.tournament_list, name='tournament_list'),

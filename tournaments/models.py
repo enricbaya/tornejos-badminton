@@ -477,7 +477,7 @@ class Match(models.Model):
 
 
 class Attendance(models.Model):
-    """Check-in and withdrawal of a player in one tournament (without a row: not arrived)."""
+    """A player in one tournament: check-in, withdrawal, and the school and age group they had then."""
     tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name='attendances',
                                    verbose_name=_("Tournament"))
     player = models.ForeignKey('players.Player', on_delete=models.CASCADE, related_name='attendances',
@@ -488,6 +488,11 @@ class Attendance(models.Model):
     withdrawn = models.BooleanField(
         default=False, verbose_name=_("Withdrawn"),
         help_text=_("The player has left the tournament: their pending matches are lost by walk-over."))
+    # Empty text: independent / no age group. NULL: not noted down, the player's current one is used.
+    school = models.CharField(max_length=100, null=True, blank=True, verbose_name=_("School / club"),
+                              help_text=_("School or club at the time of the tournament."))
+    age_group = models.CharField(max_length=30, null=True, blank=True, verbose_name=_("Age group"),
+                                 help_text=_("Age group at the time of the tournament."))
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['tournament', 'player'], name='unique_attendance')]

@@ -5568,3 +5568,353 @@ msgstr ""
 msgid "Correct it, delete the results of these matches and play them again"
 msgstr ""
 "Corregeix-ho, esborra els resultats d'aquests partits i torna'ls a jugar"
+
+#, python-format
+msgid "Joined: everything from \"%(b)s\" now belongs to \"%(a)s\"."
+msgstr "Ajuntats: tot el que era de «%(b)s» ara és de «%(a)s»."
+
+#, python-format
+msgid "Noted: \"%(a)s\" and \"%(b)s\" are different players."
+msgstr "Apuntat: «%(a)s» i «%(b)s» són jugadors diferents."
+
+#, python-format
+msgid "\"%(a)s\" and \"%(b)s\" have not been joined."
+msgstr "«%(a)s» i «%(b)s» no s'han ajuntat."
+
+msgid ""
+"Year of birth: optional, but it helps to recognise the player in the next "
+"tournaments."
+msgstr ""
+"Any de naixement: opcional, però ajuda a reconèixer el jugador en els "
+"tornejos següents."
+
+msgid ""
+"Then upload the file from the tournament: Registrations → Upload Excel."
+msgstr "Després puja el fitxer des del torneig: Inscripcions → Puja un Excel."
+
+msgid "Also correct the tournaments already played"
+msgstr "Corregeix-ho també als tornejos ja jugats"
+
+msgid ""
+"Tick it if the school or the age group was wrong. Leave it unticked if the "
+"player has changed: past tournaments keep the old one."
+msgstr ""
+"Marca-ho si l'escola o el grup d'edat estaven malament. No ho marquis si el "
+"jugador ha canviat: els tornejos passats conserven les dades d'aleshores."
+
+msgid "Write the four digits of the year of birth."
+msgstr "Escriu les quatre xifres de l'any de naixement."
+
+msgid "Choose two different players."
+msgstr "Tria dos jugadors diferents."
+
+msgid "They are partners in a doubles pair: they are two different players."
+msgstr "Juguen junts en una parella de dobles: són dos jugadors diferents."
+
+#, python-format
+msgid ""
+"Both have played in the category \"%(name)s\": they are two different "
+"players."
+msgstr ""
+"Tots dos han jugat a la categoria «%(name)s»: són dos jugadors diferents."
+
+msgid "Only for the club: it is never shown on the public pages."
+msgstr "Només per al club: no es mostra mai a les pàgines públiques."
+
+msgid "Not the same as"
+msgstr "No és el mateix que"
+
+msgid "Players with a similar name that have already been checked."
+msgstr "Jugadors amb un nom semblant que ja s'han revisat."
+
+#, python-format
+msgid ""
+"The spreadsheet is missing required columns: %(cols)s. Use the template: "
+"name, gender, year of birth, age group, school / club."
+msgstr ""
+"Al full li falten columnes obligatòries: %(cols)s. Fes servir la plantilla: "
+"nom, sexe, any de naixement, grup d'edat, escola / club."
+
+#, python-format
+msgid ""
+"Row %(n)s (%(name)s): the year of birth is not valid and has been left "
+"empty."
+msgstr ""
+"Fila %(n)s (%(name)s): l'any de naixement no és vàlid i s'ha deixat buit."
+
+#, python-format
+msgid "%(n)s player(s) were already in the list and have been updated."
+msgstr "%(n)s jugador(s) ja eren a la llista i s'han actualitzat."
+
+#, python-format
+msgid ""
+"%(n)s of the new ones look very much like another player: check them in "
+"Players → Duplicates."
+msgstr ""
+"%(n)s dels nous s'assemblen molt a un altre jugador: revisa'ls a Jugadors → "
+"Duplicats."
+
+#, python-format
+msgid "%(count)s row(s) to check: %(details)s"
+msgstr "%(count)s fila(es) per revisar: %(details)s"
+
+msgid "Duplicates"
+msgstr "Duplicats"
+
+msgid ""
+"Players with the same or a very similar name. If they are the same one, join"
+" them: all the results, medals and tournaments go to the one you keep. This "
+"cannot be undone."
+msgstr ""
+"Jugadors amb el mateix nom o un de molt semblant. Si són el mateix, "
+"ajunta'ls: tots els resultats, medalles i tornejos passen al que et quedes. "
+"No es pot desfer."
+
+msgid "Same name"
+msgstr "Mateix nom"
+
+msgid "Similar: check it"
+msgstr "Semblant: comprova-ho"
+
+msgid "They are different"
+msgstr "Són diferents"
+
+msgid "No possible duplicates."
+msgstr "No hi ha possibles duplicats."
+
+msgid "Join two players that are not in the list above"
+msgstr "Ajunta dos jugadors que no surten a la llista"
+
+msgid "Join these two players? This cannot be undone."
+msgstr "Vols ajuntar aquests dos jugadors? No es pot desfer."
+
+msgid "Keep"
+msgstr "Es queda"
+
+msgid "Remove (its results go to the other one)"
+msgstr "S'elimina (els seus resultats passen a l'altre)"
+
+msgid "Join"
+msgstr "Ajunta"
+
+msgid "They are the same: keep this one"
+msgstr "Són el mateix: queda't aquest"
+
+msgid "Now upload the list of players."
+msgstr "Ara puja la llista de jugadors."
+
+msgid "School or club at the time of the tournament."
+msgstr "Escola o club en el moment del torneig."
+
+msgid "Age group at the time of the tournament."
+msgstr "Grup d'edat en el moment del torneig."
+
+#, python-format
+msgid ""
+"%(n)s players entered: %(new)s new and %(old)s that were already in the "
+"list."
+msgstr ""
+"%(n)s jugadors inscrits: %(new)s de nous i %(old)s que ja eren a la llista."
+
+msgid "Upload the Excel file again."
+msgstr "Torna a pujar l'Excel."
+
+#, python-format
+msgid ""
+"%(n)s stay in the category they were in, because its matches are already "
+"drawn."
+msgstr ""
+"%(n)s es queden a la categoria on eren, perquè ja té els partits fets."
+
+msgid "Your club has reached its player limit: nothing has been saved."
+msgstr "El club ha arribat al límit de jugadors: no s'ha desat res."
+
+msgid "There are no players in the file."
+msgstr "No hi ha cap jugador al fitxer."
+
+#, python-format
+msgid "Say who %(name)s is before saving."
+msgstr "Abans de desar, digues qui és %(name)s."
+
+msgid "Everybody"
+msgstr "Tothom"
+
+msgid "Position"
+msgstr "Posició"
+
+msgid "% won"
+msgstr "% guanyats"
+
+msgid "Set difference"
+msgstr "Diferència de sets"
+
+#, python-format
+msgid "Overall result, season %(season)s"
+msgstr "Resultat global, temporada %(season)s"
+
+msgid "results"
+msgstr "resultats"
+
+msgid "Overall result by age group and gender"
+msgstr "Resultat global per edat i sexe"
+
+msgid "Result by age group and gender"
+msgstr "Resultat per edat i sexe"
+
+msgid "Only the club can see this page."
+msgstr "Aquesta pàgina només la veu el club."
+
+msgid "Download Excel"
+msgstr "Baixa l'Excel"
+
+#, python-format
+msgid ""
+"Order: gold, silver and bronze medals, matches won, %% won, set difference "
+"and point difference. In each tournament: final position in singles, and "
+"matches won–lost."
+msgstr ""
+"Ordre: medalles d'or, plata i bronze, partits guanyats, %% de guanyats, "
+"diferència de sets i diferència de punts. A cada torneig: posició final en "
+"individuals, i partits guanyats–perduts."
+
+msgid "There are no players in these tournaments yet."
+msgstr "Encara no hi ha jugadors en aquests tornejos."
+
+msgid ""
+"Schools that prefer a spreadsheet can fill in the Excel template; upload it "
+"here with the button above."
+msgstr ""
+"Les escoles que prefereixin un full de càlcul poden omplir la plantilla "
+"d'Excel; puja-la aquí amb el botó de dalt."
+
+msgid ""
+"It will be entered as a new player. If it is the same one, join them "
+"afterwards in Players → Duplicates."
+msgstr ""
+"Entrarà com a jugador nou. Si és el mateix, ajunta'ls després a Jugadors → "
+"Duplicats."
+
+msgid "looks like"
+msgstr "s'assembla a"
+
+msgid "Review the list"
+msgstr "Revisa la llista"
+
+msgid "Another file"
+msgstr "Un altre fitxer"
+
+msgid "already known"
+msgstr "ja conegut"
+
+msgid "new"
+msgstr "nou"
+
+msgid "to decide"
+msgstr "per decidir"
+
+msgid "Rows with something wrong in the file"
+msgstr "Files del fitxer amb algun error"
+
+msgid "Repeated in the file (entered only once):"
+msgstr "Repetits al fitxer (s'inscriuen un sol cop):"
+
+msgid "Are they the same player?"
+msgstr "Són el mateix jugador?"
+
+msgid "In the file"
+msgstr "Al fitxer"
+
+msgid "In the app"
+msgstr "A l'app"
+
+msgid "— Choose —"
+msgstr "— Tria —"
+
+msgid "It is"
+msgstr "És"
+
+msgid "It is a new player"
+msgstr "És un jugador nou"
+
+msgid "Category of each group"
+msgstr "Categoria de cada grup"
+
+msgid "New age group: it will be created"
+msgstr "Grup d'edat nou: es crearà"
+
+msgid "They play in"
+msgstr "Juguen a"
+
+msgid "See the players"
+msgstr "Mostra els jugadors"
+
+msgid "already in"
+msgstr "ja és a"
+
+msgid "Already in the tournament but not in this file (they stay in):"
+msgstr "Ja són al torneig però no en aquest fitxer (s'hi queden):"
+
+msgid "Enter these players in the tournament"
+msgstr "Inscriu aquests jugadors al torneig"
+
+msgid "Upload the list of players"
+msgstr "Puja la llista de jugadors"
+
+msgid "Excel file (.xlsx)"
+msgstr "Fitxer d'Excel (.xlsx)"
+
+msgid ""
+"Players from previous tournaments are recognised and keep their history."
+msgstr "Els jugadors d'altres tornejos es reconeixen i conserven l'historial."
+
+msgid "Nothing is saved yet: you will see the result first."
+msgstr "Encara no es desa res: primer veuràs com queda."
+
+msgid "The results of its players also disappear from the season statistics."
+msgstr ""
+"Els resultats dels seus jugadors també desapareixen de les estadístiques de "
+"la temporada."
+
+msgid "Copy tournament"
+msgstr "Copia el torneig"
+
+msgid "New tournament with the same set-up"
+msgstr "Torneig nou amb la mateixa configuració"
+
+msgid "Copy"
+msgstr "Copia"
+
+#, python-format
+msgid "New category \"%(name)s\""
+msgstr "Categoria nova «%(name)s»"
+
+#, python-format
+msgid "New category \"%(name)s\" (boys and girls together)"
+msgstr "Categoria nova «%(name)s» (nois i noies junts)"
+
+#, python-format
+msgid ""
+"A new tournament with the same days, courts, times, categories and formats "
+"as <b>%(name)s</b>. Players and results are not copied."
+msgstr ""
+"Un torneig nou amb els mateixos dies, pistes, horaris, categories i formats "
+"que <b>%(name)s</b>. Els jugadors i els resultats no es copien."
+
+#, python-format
+msgid "%(n)s tournament"
+msgid_plural "%(n)s tournaments"
+msgstr[0] "%(n)s torneig"
+msgstr[1] "%(n)s tornejos"
+
+msgid "known players"
+msgstr "coneguts"
+
+msgid "new players"
+msgstr "nous"
+
+msgid ""
+"Name and gender are enough. Year of birth, age group and school are also "
+"read, whatever the order of the columns."
+msgstr ""
+"N'hi ha prou amb el nom i el sexe. També es llegeixen l'any de naixement, la"
+" categoria i l'escola, en qualsevol ordre de columnes."

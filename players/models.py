@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 # Create your models here.
@@ -74,6 +75,10 @@ class Player(models.Model):
                     "Leave it empty to show the first name and the first surname only."),
     )
     age = models.IntegerField(verbose_name=_("Age"), blank=True, null=True)
+    birth_year = models.PositiveSmallIntegerField(
+        verbose_name=_("Year of birth"), blank=True, null=True,
+        help_text=_("Only for the club: it is never shown on the public pages."),
+    )
     GENDER_CHOICES = [
         ('M', _("Male")),
         ('K', _("Female")),
@@ -97,7 +102,17 @@ class Player(models.Model):
         related_name='players',
         verbose_name=_("Club user"),
     )
+    not_same_as = models.ManyToManyField(
+        'self', symmetrical=True, blank=True, verbose_name=_("Not the same as"),
+        help_text=_("Players with a similar name that have already been checked."),
+    )
 
+    @property
+    def current_age(self):
+        """Age this calendar year, from the year of birth when it is known."""
+        if self.birth_year:
+            return timezone.localdate().year - self.birth_year
+        return self.age
 
     @property
     def public_name(self):

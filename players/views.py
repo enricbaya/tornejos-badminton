@@ -1,11 +1,10 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.utils.translation import gettext as _
-from pathlib import Path
-import openpyxl
 from .models import Player, Team, DivisionCategory, DEFAULT_DIVISION_CATEGORIES
 from .forms import PlayerForm, TeamForm, school_options
 from tournaments.player_status import get_busy_info, player_status as _player_status
@@ -49,6 +48,9 @@ def player_list(request):
         players = [p for p in players if p.school == school]
     if search:
         players = [p for p in players if search.lower() in p.name.lower()]
+
+    if sort == 'age':  # the year of birth when it is known, otherwise the age written down
+        players.sort(key=lambda p: (p.current_age is None, p.current_age or 0), reverse=direction == 'desc')
 
     # Annotate each player with their status
     playing_pks, resting = get_busy_info()
@@ -103,190 +105,82 @@ def player_template_download(request):
     resp['Content-Disposition'] = 'attachment; filename="%s.xlsx"' % _("players-template")
     return resp
 
-# Maps values a user might write in the gender column to the model's M/K codes.
-# Danish: M = mand, K = kvinde · English: M = male, F = female
-# Catalan: M/H = masculí/home/noi, F/D = femení/dona/noia
-_GENDER_MAP = {
-    'm': 'M', 'k': 'K', 'f': 'K', 'h': 'M', 'd': 'K',
-    'masculí': 'M', 'masculi': 'M', 'home': 'M', 'noi': 'M', 'male': 'M', 'nen': 'M',
-    'femení': 'K', 'femeni': 'K', 'dona': 'K', 'noia': 'K', 'female': 'K', 'nena': 'K',
-}
-
-
-def _norm_header(value):
-    return ' '.join(str(value).strip().lower().split()) if value is not None else ''
-
-
-# Column titles accepted in the Excel file (Catalan template, English, Danish).
-_HEADER_ALIASES = {
-    'nom': 'name', 'nom i cognoms': 'name', 'jugador': 'name', 'navn': 'name',
-    'edat': 'age', 'alder': 'age',
-    'sexe': 'gender', 'gènere': 'gender', 'genere': 'gender', 'køn': 'gender',
-    "grup d'edat": 'division', 'grup edat': 'division', 'categoria': 'division', 'age group': 'division',
-    'escola / club': 'school', 'escola/club': 'school', 'escola': 'school', 'club': 'school',
-    'school / club': 'school', 'school': 'school', 'klub': 'school',
-}
-
-def _match_division(raw, valid):
-    """Exact age group, or the same name ignoring upper/lower case ('' when unknown)."""
-    if raw in valid:
-        return raw
-    by_lower = {v.lower(): v for v in valid}
-    return by_lower.get(raw.lower(), '')
-
-
 @login_required
 def player_upload(request):
+    """Add the players of an Excel file. Those already in the list are updated, never repeated."""
+    from .groups import match_group
+    from .identity import DOUBT, SAME, PlayerIndex
+    from .roster import RosterError, read_people, save_person
     if request.method != 'POST':
         return redirect('player_list')
-
     uploaded = request.FILES.get('excel_file')
     if not uploaded:
         messages.error(request, _("No file selected."))
         return redirect('player_list')
-
-    if not uploaded.name.lower().endswith('.xlsx'):
-        messages.error(request, _("Please upload an Excel file (.xlsx)."))
-        return redirect('player_list')
-
     try:
-        wb = openpyxl.load_workbook(uploaded, read_only=True, data_only=True)
-        ws = wb.active
-    except Exception:
-        messages.error(request, _("Could not read the file. Please upload a valid Excel file (.xlsx)."))
+        people, row_errors = read_people(uploaded)
+    except RosterError as e:
+        messages.error(request, str(e))
         return redirect('player_list')
 
-    rows = iter(ws.rows)
-    raw_headers = next(rows, [])
-    from .excel_template import template_headers
-    aliases = dict(_HEADER_ALIASES)
-    aliases.update({_norm_header(label): field for field, label in template_headers()})
-    headers = [aliases.get(_norm_header(c.value), _norm_header(c.value)) for c in raw_headers]
-
-    # ── Structural validation: name and gender are required columns ──────
-    REQUIRED_COLUMNS = {'name', 'gender'}
-    missing = REQUIRED_COLUMNS - set(headers)
-    if missing:
-        wb.close()
-        messages.error(
-            request,
-            _("The spreadsheet is missing required columns: %(cols)s. Use the template: name, gender, age, age group, school / club.")
-            % {'cols': ', '.join(sorted(missing))},
-        )
-        return redirect('player_list')
-
-    valid_divisions = set(
-        DivisionCategory.objects.filter(owner=request.user).values_list('name', flat=True)
-    )
-
-    # Determine how many more players this club is allowed to create
-    try:
-        tier_limit = request.user.profile.player_limit()
-    except Exception:
-        tier_limit = None
-    if tier_limit is not None:
-        current_count = Player.objects.filter(owner=request.user).count()
-        limit_remaining = max(0, tier_limit - current_count)
-    else:
-        limit_remaining = None
-
-    known_schools = {s.lower(): s for s in school_options(request.user)}
-    created = 0
-    no_division = 0
-    limit_blocked = 0
-    row_errors = []  # list of already-translated error strings
-
-    for row_num, row in enumerate(rows, start=2):
-        vals = {headers[i]: (cell.value if cell.value is not None else '') for i, cell in enumerate(row) if i < len(headers)}
-
-        # Name: required non-empty string
-        name = str(vals.get('name', '')).strip()
-        if not name:
-            row_errors.append(
-                _("Row %(n)s: name is required.") % {'n': row_num}
-            )
-            continue
-
-        # Age: blank → None; non-blank must be an integer between 1 and 100
-        raw_age = vals.get('age', '')
-        if raw_age == '' or raw_age is None:
-            age = None
-        else:
-            try:
-                age = int(raw_age)
-                if not (1 <= age <= 100):
-                    raise ValueError
-            except (ValueError, TypeError):
-                row_errors.append(
-                    _("Row %(n)s (%(name)s): age must be a whole number between 1 and 100.")
-                    % {'n': row_num, 'name': name}
-                )
+    groups = list(DivisionCategory.objects.filter(owner=request.user).values_list('name', flat=True))
+    schools = {s.lower(): s for s in school_options(request.user)}
+    remaining = player_places_left(request.user)
+    index = PlayerIndex(request.user)
+    created = updated = doubtful = no_division = limit_blocked = 0
+    with transaction.atomic():
+        for person in people:
+            written = person.division
+            person.division = match_group(written, person.gender, groups)
+            no_division += bool(written and not person.division)
+            person.school = schools.setdefault(person.school.lower(), person.school) if person.school else ''
+            result, candidates = index.match(person)
+            if result == SAME:
+                save_person(request.user, person, candidates[0])
+                updated += 1
                 continue
-
-        # Gender: must be M, K or F (single letter, case-insensitive)
-        raw_gender = str(vals.get('gender', '')).strip()
-        gender = _GENDER_MAP.get(raw_gender.lower())
-        if not gender:
-            row_errors.append(
-                _("Row %(n)s (%(name)s): gender must be M, K or F.")
-                % {'n': row_num, 'name': name}
-            )
-            continue
-
-        # Division: exact match required; unmatched values are accepted but
-        # stored empty (the user can assign a division per-player afterwards).
-        raw_division = str(vals.get('division', '')).strip()
-        division = _match_division(raw_division, valid_divisions)
-        if raw_division and not division:
-            no_division += 1
-        school = ' '.join(str(vals.get('school', '') or '').split())
-        school = known_schools.get(school.lower(), school)
-        if school:
-            known_schools.setdefault(school.lower(), school)
-
-        if limit_remaining is not None:
-            if limit_remaining <= 0:
+            if remaining is not None and created >= remaining:
                 limit_blocked += 1
                 continue
-            limit_remaining -= 1
-
-        Player.objects.create(
-            name=name,
-            age=age,
-            gender=gender,
-            division=division,
-            school=school,
-            owner=request.user,
-        )
-        created += 1
-
-    wb.close()
+            index.add(save_person(request.user, person))
+            created += 1
+            doubtful += result == DOUBT
 
     parts = []
     if created:
         parts.append(_("%(n)s player(s) added.") % {'n': created})
+    if updated:
+        parts.append(_("%(n)s player(s) were already in the list and have been updated.") % {'n': updated})
+    if doubtful:
+        parts.append(_("%(n)s of the new ones look very much like another player: check them in Players → Duplicates.")
+                     % {'n': doubtful})
     if no_division:
         parts.append(_("%(n)s player(s) had an unrecognised age group and were added without one.") % {'n': no_division})
     if limit_blocked:
         parts.append(
             _("%(n)s player(s) were not added — the club has reached its player limit. Need more? Contact us for a custom plan.")
-            % {'n': limit_blocked}
-        )
+            % {'n': limit_blocked})
     if row_errors:
-        parts.append(
-            _("%(count)s row(s) had errors and were skipped: %(details)s")
-            % {'count': len(row_errors), 'details': " | ".join(row_errors)}
-        )
+        parts.append(_("%(count)s row(s) to check: %(details)s")
+                     % {'count': len(row_errors), 'details': " | ".join(row_errors)})
 
-    if created:
-        if row_errors or no_division or limit_blocked:
-            messages.warning(request, " ".join(parts))
-        else:
-            messages.success(request, " ".join(parts))
+    if not created and not updated:
+        messages.error(request, " ".join(parts) or _("No players were added."))
+    elif row_errors or doubtful or no_division or limit_blocked:
+        messages.warning(request, " ".join(parts))
     else:
-        messages.error(request, " ".join(parts) if parts else _("No players were added."))
-
+        messages.success(request, " ".join(parts))
     return redirect('player_list')
+
+
+def player_places_left(user):
+    """How many players the club can still add (None: no limit)."""
+    try:
+        limit = user.profile.player_limit()
+    except Exception:
+        return None
+    return None if limit is None else max(0, limit - Player.objects.filter(owner=user).count())
+
 
 def _player_limit_reached(user):
     """Return (limit, current_count) if the user has hit their tier limit, else None."""
@@ -342,6 +236,9 @@ def player_edit(request, pk):
         form = PlayerForm(request.POST, instance=player, owner=request.user)
         if form.is_valid():
             form.save()
+            if form.cleaned_data.get('everywhere'):
+                from tournaments.attendance import sync_player
+                sync_player(player, everywhere=True)
             messages.success(request, _("Player \"%(name)s\" has been updated.") % {'name': player.name})
             return redirect('player_list')
     else:

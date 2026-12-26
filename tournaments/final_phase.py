@@ -57,6 +57,9 @@ def division_sections(division, teams=None):
     split = division.final_split
     if not split:
         return [('', '', teams)]
+    if split == 'age_group':
+        from .attendance import apply_profiles
+        apply_profiles(division.tournament, [t.player1 for t in teams])
     groups = {}
     for t in teams:
         groups.setdefault(section_of(t, split), []).append(t)

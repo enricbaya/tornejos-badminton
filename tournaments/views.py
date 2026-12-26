@@ -235,6 +235,7 @@ def tournament_export_data(tournament):
                 "name": p.name,
                 "display_name": p.display_name,
                 "age": p.age,
+                "birth_year": p.birth_year,
                 "division": p.division,
                 "gender": p.gender,
                 "school": p.school,
@@ -315,7 +316,8 @@ def tournament_export_data(tournament):
             for s in seeds
         ],
         "attendances": [
-            {"player_id": a.player_id, "arrived": a.arrived, "withdrawn": a.withdrawn}
+            {"player_id": a.player_id, "arrived": a.arrived, "withdrawn": a.withdrawn,
+             "school": a.school, "age_group": a.age_group}
             for a in tournament.attendances.filter(player__in=player_ids)
         ],
     }
@@ -419,23 +421,26 @@ def _do_tournament_import(request, data):
             court_count=td['court_count'],
         )
 
-    # Players: dedup by (name, gender, division) for this owner
+    # Players: reuse those of this owner, even if they have changed age group since then
+    from players.identity import SAME, PlayerIndex
     player_map = {}  # old_id → Player instance
+    index = PlayerIndex(request.user)
+    known = list(index.items)
     for pd in data.get('players', []):
-        player, _created = Player.objects.get_or_create(
-            owner=request.user,
-            name=pd['name'],
-            gender=pd['gender'],
-            division=pd['division'],
-            defaults={'age': pd.get('age', 0), 'school': pd.get('school', '') or '',
-                      'display_name': pd.get('display_name', '') or ''},
-        )
-        if pd.get('school') and not player.school:
-            player.school = pd['school']
-            player.save(update_fields=['school'])
-        if pd.get('display_name') and not player.display_name:
-            player.display_name = pd['display_name']
-            player.save(update_fields=['display_name'])
+        fields = {'age': pd.get('age'), 'birth_year': pd.get('birth_year'), 'division': pd.get('division') or '',
+                  'school': pd.get('school') or '', 'display_name': pd.get('display_name') or ''}
+        player = Player(owner=request.user, name=pd['name'], gender=pd['gender'], **fields)
+        index.items = known  # two players of the same backup are never the same one
+        result, candidates = index.match(player)
+        if result == SAME and candidates[0] not in player_map.values():
+            player = candidates[0]
+            missing = [f for f, value in fields.items() if value and not getattr(player, f)]
+            for f in missing:
+                setattr(player, f, fields[f])
+            if missing:
+                player.save(update_fields=missing)
+        else:
+            player.save()
         player_map[pd['_id']] = player
 
     # Teams: dedup by (player1, player2)
@@ -525,11 +530,14 @@ def _do_tournament_import(request, data):
         )
 
     # Check-in and withdrawals
-    from .attendance import update as update_attendance
+    from .attendance import record_profiles, update as update_attendance
     for ad in data.get('attendances', []):
         if ad.get('player_id') in player_map:
             update_attendance(tournament, player_map[ad['player_id']],
                               arrived=bool(ad.get('arrived')), withdrawn=bool(ad.get('withdrawn')))
+            if ad.get('school') is not None or ad.get('age_group') is not None:
+                record_profiles(tournament, [player_map[ad['player_id']]], overwrite=True,
+                                school=ad.get('school'), age_group=ad.get('age_group'))
 
     # Seeds
     for sd in data.get('seeds', []):

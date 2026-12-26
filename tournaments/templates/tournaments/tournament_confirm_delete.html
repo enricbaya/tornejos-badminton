@@ -8,6 +8,7 @@
         <p>{% blocktrans with name=tournament.name %}Are you sure you want to delete the tournament <strong>{{ name }}</strong>?{% endblocktrans %}</p>
         <p style="color:#888; font-size:0.9rem;">
             {% trans "This deletes the tournament and <strong>all</strong> associated divisions and matches permanently." %}<br>
+            <strong>{% trans "The results of its players also disappear from the season statistics." %}</strong><br>
             {% trans "This action cannot be undone." %}
         </p>
         <form method="post" style="margin-top:1.5rem;">

@@ -7,6 +7,7 @@
     <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
         <a href="{% url 'player_add' %}" class="btn btn-primary">+ {% trans "Add player" %}</a>
         <a href="{% url 'division_category_list' %}" class="btn btn-secondary" style="font-size:0.85rem;">&#9881; {% trans "Age groups" %}</a>
+        <a href="{% url 'player_duplicates' %}" class="btn btn-secondary" style="font-size:0.85rem;">👥 {% trans "Duplicates" %}</a>
         <form method="post" action="{% url 'player_upload' %}" enctype="multipart/form-data">
             {% csrf_token %}
             <div class="btn-group">
@@ -141,7 +142,7 @@
                 {% endif %}
             </td>
             <td>{{ player.get_gender_display }}</td>
-            <td>{{ player.age }}</td>
+            <td{% if player.birth_year %} title="{{ player.birth_year }}"{% endif %}>{{ player.current_age|default_if_none:"" }}</td>
             <td><span class="badge badge-pending">{{ player.division }}</span></td>
             <td style="font-size:0.88rem;{% if not player.school %} color:#94a3b8;{% endif %}">{{ player.school_display }}</td>
             <td>

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{{ title }}{% endblock %}
+{% block extra_head %}
+<style>
+.pr-table td, .pr-table th { font-size:0.86rem; padding:0.4rem 0.6rem; }
+.pr-table .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pr-table small { color:#64748b; }
+.pr-seasons a { padding:0.3rem 0.75rem; border-radius:999px; background:#fff; border:1px solid #e4e4e7; text-decoration:none; color:#111; font-size:0.85rem; }
+.pr-seasons a.on { background:var(--accent,#EB1C60); border-color:var(--accent,#EB1C60); color:#fff; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-actions">
+  <div>
+    <h1>🏆 {{ title }}</h1>
+    <div style="color:#64748b; font-size:0.85rem;">{% trans "Only the club can see this page." %}</div>
+  </div>
+  <div class="btn-group">
+    <a href="{% url 'club_stats' %}?season={{ season_start|date:'Y-m-d' }}" class="btn btn-secondary">← {% trans "Statistics" %}</a>
+    {% if groups %}<a href="?{% if one %}tournament={{ one.pk }}{% else %}season={{ season_start|date:'Y-m-d' }}{% endif %}&format=xlsx" class="btn btn-primary">⬇ {% trans "Download Excel" %}</a>{% endif %}
+  </div>
+</div>
+{% if not one and seasons|length > 1 %}
+<div class="pr-seasons" style="display:flex; gap:0.35rem; flex-wrap:wrap; margin-bottom:0.8rem;">{% for s in seasons %}<a href="?season={{ s.start|date:'Y-m-d' }}" class="{% if s.label == season %}on{% endif %}">{{ s.label }}</a>{% endfor %}</div>
+{% endif %}
+<p style="color:#475569; font-size:0.88rem; max-width:860px;">{% trans "Order: gold, silver and bronze medals, matches won, % won, set difference and point difference. In each tournament: final position in singles, and matches won–lost." %}</p>
+
+{% for g in groups %}
+<h2>{{ g.title }} <small style="color:#64748b; font-weight:500;">({{ g.rows|length }})</small></h2>
+<div class="card" style="padding:0; overflow-x:auto;">
+<table class="data-table pr-table" style="margin:0;">
+  <thead><tr>
+    <th>#</th><th>{% trans "Player" %}</th><th>{% trans "School / club" %}</th>
+    {% if not one %}{% for t in tournaments %}<th class="num" title="{{ t.name }}">{{ t.date|date:"j/n/y" }}</th>{% endfor %}{% else %}<th class="num">{% trans "Position" %}</th>{% endif %}
+    <th class="num">🥇</th><th class="num">🥈</th><th class="num">🥉</th>
+    <th class="num">{% trans "Won–lost" %}</th><th class="num">{% trans "% won" %}</th><th class="num">{% trans "Sets" %}</th><th class="num">{% trans "Points" %}</th>
+  </tr></thead>
+  <tbody>
+  {% for r in g.rows %}
+    <tr>
+      <td>{{ r.rank }}</td>
+      <td><b>{{ r.player.name }}</b>{% if r.player.birth_year %} <small>{{ r.player.birth_year }}</small>{% endif %}</td>
+      <td>{{ r.school|default:_("Independent") }}</td>
+      {% for x in r.results %}<td class="num">{% if x %}{% if x.place %}<b>{{ x.place }}</b>{% else %}–{% endif %} <small>{{ x.won }}–{{ x.lost }}</small>{% else %}<span style="color:#cbd5e1;">·</span>{% endif %}</td>{% endfor %}
+      <td class="num">{{ r.gold|default:"" }}</td><td class="num">{{ r.silver|default:"" }}</td><td class="num">{{ r.bronze|default:"" }}</td>
+      <td class="num">{{ r.won }}–{{ r.lost }}</td><td class="num">{% if r.win_pct is not None %}{{ r.win_pct }}%{% else %}–{% endif %}</td>
+      <td class="num">{% if r.set_diff > 0 %}+{% endif %}{{ r.set_diff }}</td><td class="num">{% if r.point_diff > 0 %}+{% endif %}{{ r.point_diff }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% empty %}
+<div class="card" style="text-align:center; color:#64748b; padding:2.5rem;">{% trans "There are no players in these tournaments yet." %}</div>
+{% endfor %}
+{% endblock %}

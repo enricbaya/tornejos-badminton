@@ -117,6 +117,25 @@ def invalidate_for_division_child(sender, instance, **kwargs):
 
 
 @receiver(m2m_changed, sender=Division.teams.through)
-def invalidate_for_division_teams(sender, instance, action, **kwargs):
-    if action in ('post_add', 'post_remove', 'post_clear'):
-        invalidate_public_cache(instance.tournament_id)
+def invalidate_for_division_teams(sender, instance, action, reverse=False, pk_set=None, **kwargs):
+    if action not in ('post_add', 'post_remove', 'post_clear'):
+        return
+    from players.models import Team
+    from .attendance import record_profiles
+    # The relation can also be changed from the team (team.divisions.add(…)).
+    divisions = [instance] if not reverse else list(Division.objects.filter(pk__in=pk_set or ()))
+    for division in divisions:
+        invalidate_public_cache(division.tournament_id)
+        if action == 'post_add':
+            teams = [instance] if reverse else Team.objects.filter(
+                pk__in=pk_set or ()).select_related('player1', 'player2')
+            record_profiles(division.tournament, [p for t in teams for p in t.players])
+
+
+@receiver(post_save, sender='players.Player')
+def follow_player_changes(sender, instance, created, update_fields=None, **kwargs):
+    """Editing the school or age group reaches the tournaments that are not over yet."""
+    if created or (update_fields is not None and not {'school', 'division'} & set(update_fields)):
+        return
+    from .attendance import sync_player
+    sync_player(instance)

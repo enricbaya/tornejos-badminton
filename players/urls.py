@@ -1,11 +1,14 @@
 from django.urls import path
-from . import views
+from . import duplicate_views, views
 
 urlpatterns = [
     path('', views.player_list, name='player_list'),
     path('add/', views.player_add, name='player_add'),
     path('template/download/', views.player_template_download, name='player_template_download'),
     path('upload/', views.player_upload, name='player_upload'),
+    path('duplicates/', duplicate_views.player_duplicates, name='player_duplicates'),
+    path('duplicates/merge/', duplicate_views.player_merge, name='player_merge'),
+    path('duplicates/different/', duplicate_views.player_not_same, name='player_not_same'),
     path('<int:pk>/edit/', views.player_edit, name='player_edit'),
     path('<int:pk>/delete/', views.player_delete, name='player_delete'),
     path('bulk-delete/', views.player_bulk_delete, name='player_bulk_delete'),

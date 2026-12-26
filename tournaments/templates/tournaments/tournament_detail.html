@@ -51,6 +51,7 @@
         <a href="{% url 'tournament_edit' tournament.pk %}" class="btn btn-secondary">✏ {% trans "Edit setup" %}</a>
         <a href="{% url 'tournament_schedule' tournament.pk %}" class="btn btn-secondary">📅 {% trans "Time schedule" %}</a>
         <a href="{% url 'tournament_registrations' tournament.pk %}" class="btn btn-secondary">📝 {% trans "Registrations" %}{% if pending_registrations %} <span class="badge" style="background:var(--accent); color:#fff;">{{ pending_registrations }}</span>{% endif %}</a>
+        <a href="{% url 'roster_upload' tournament.pk %}" class="btn btn-secondary">📂 {% trans "Upload Excel" %}</a>
         <a href="{% url 'tournament_medal_table' tournament.pk %}" class="btn btn-secondary">🏅 {% trans "Medal table" %}</a>
         <a href="{% url 'tournament_export' tournament.pk %}" class="btn btn-secondary">💾 {% trans "Export backup" %}</a>
     </div>

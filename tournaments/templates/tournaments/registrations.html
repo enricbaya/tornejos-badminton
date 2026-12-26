@@ -28,6 +28,7 @@
   </div>
   <div class="btn-group">
     <a href="{% url 'tournament_detail' tournament.pk %}" class="btn btn-secondary">← {% trans "Planning" %}</a>
+    <a href="{% url 'roster_upload' tournament.pk %}" class="btn btn-primary">📂 {% trans "Upload Excel" %}</a>
     <a href="{% url 'player_template_download' %}" class="btn btn-secondary">⬇ {% trans "Excel template for schools" %}</a>
   </div>
 </div>
@@ -44,7 +45,7 @@
       {% trans "Share this link (or the QR code) with families and schools. Registrations wait here until you accept them; accepted players are added to the player list and, if a category was chosen, to that category." %}
     </div>
     <div class="rg-link"><input type="text" value="{{ link }}" readonly onclick="this.select()"><a href="{{ link }}" target="_blank" class="btn btn-secondary btn-sm">{% trans "Open" %}</a></div>
-    <div style="font-size:0.82rem; color:#64748b; margin-top:0.6rem;">💡 {% trans "Schools that prefer a spreadsheet can fill in the Excel template; upload it from Players → Upload Excel." %}</div>
+    <div style="font-size:0.82rem; color:#64748b; margin-top:0.6rem;">💡 {% trans "Schools that prefer a spreadsheet can fill in the Excel template; upload it here with the button above." %}</div>
   </div>
   <div class="rg-qr">{{ qr|safe }}</div>
 </div>
@@ -63,7 +64,7 @@
   <tbody>
   {% for r in pending %}
     <tr>
-      <td><b>{{ r.name }}</b> {% if r.existing_player %}<span class="tag-existing" title="{% trans 'A player with this name already exists: it will be reused.' %}">{% trans "already in the list" %}</span>{% endif %}
+      <td><b>{{ r.name }}</b> {% if r.existing_player %}<span class="tag-existing" title="{% trans 'A player with this name already exists: it will be reused.' %}">{% trans "already in the list" %}</span>{% elif r.similar_player %}<span class="tag-existing" title="{% trans 'It will be entered as a new player. If it is the same one, join them afterwards in Players → Duplicates.' %}">{% trans "looks like" %} {{ r.similar_player.name }}</span>{% endif %}
         <div class="sub">{{ r.get_gender_display }}{% if r.birth_year %} · {{ r.birth_year }}{% endif %}{% if r.age_group %} · {{ r.age_group }}{% endif %}{% if r.notes %} · 💬 {{ r.notes }}{% endif %}</div></td>
       <td>{{ r.school|default:"—" }}</td>
       <td class="sub">{{ r.contact_name }}{% if r.contact %}<br>{{ r.contact }}{% endif %}</td>

@@ -11,7 +11,9 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from players.forms import school_options
-from players.models import DivisionCategory, Player, Team
+from players.identity import DOUBT, SAME, PlayerIndex
+from players.models import DivisionCategory, Team
+from players.roster import Person, save_person
 
 from .models import Division, Registration, Tournament
 from .public_views import _activate_club_language
@@ -121,9 +123,11 @@ def tournament_registrations(request, pk):
     tournament = get_object_or_404(Tournament, pk=pk, owner=request.user)
     regs = list(tournament.registrations.select_related('division', 'player'))
     pending = [r for r in regs if r.status == 'pending']
-    existing = {(p.name.lower(), p.gender): p for p in Player.objects.filter(owner=request.user)}
+    index = PlayerIndex(request.user) if pending else None
     for r in pending:
-        r.existing_player = existing.get((r.name.lower(), r.gender))
+        result, candidates = index.match(r)
+        r.existing_player = candidates[0] if result == SAME else None
+        r.similar_player = candidates[0] if result == DOUBT else None
     link = request.build_absolute_uri(f'/public/tournament/{tournament.pk}/inscripcio/')
     from django.conf import settings
     base = getattr(settings, 'PUBLIC_BASE_URL', '').rstrip('/')
@@ -157,19 +161,11 @@ def accept_registration(reg, division=None):
     """Create (or reuse) the player and, when a category is given, enter them in it."""
     tournament = reg.tournament
     owner = tournament.owner
-    player = (Player.objects.filter(owner=owner, name__iexact=reg.name, gender=reg.gender).first())
-    age = tournament.date.year - reg.birth_year if reg.birth_year else None
-    if player is None:
-        player = Player.objects.create(owner=owner, name=reg.name, gender=reg.gender, age=age,
-                                       division=reg.age_group, school=reg.school)
-    else:
-        changed = []
-        for field, value in (('school', reg.school), ('division', reg.age_group), ('age', age)):
-            if value and not getattr(player, field):
-                setattr(player, field, value)
-                changed.append(field)
-        if changed:
-            player.save(update_fields=changed)
+    result, candidates = PlayerIndex(owner).match(reg)
+    person = Person(name=reg.name, gender=reg.gender, birth_year=reg.birth_year,
+                    age=tournament.date.year - reg.birth_year if reg.birth_year else None,
+                    division=reg.age_group, school=reg.school)
+    player = save_person(owner, person, candidates[0] if result == SAME else None, tournament)
     division = division or reg.division
     if division and division.discipline == 'single' and division.tournament_id == tournament.pk:
         team, _c = Team.objects.get_or_create(player1=player, player2=None, defaults={'name': player.name})

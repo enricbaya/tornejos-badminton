@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Duplicates" %}{% endblock %}
+{% block extra_head %}
+<style>
+.dp-pair { display:grid; grid-template-columns:1fr 1fr auto; gap:0.8rem; align-items:center; margin-bottom:0.7rem; padding:0.8rem 1rem; }
+.dp-who b { display:block; }
+.dp-who small { color:#64748b; display:block; margin:0.15rem 0 0.45rem; }
+.dp-who form, .dp-diff form { margin:0; }
+.dp-tag { grid-column:1 / -1; font-size:0.75rem; font-weight:700; color:#92400e; }
+.dp-tag.sure { color:#b91c1c; }
+@media (max-width:640px) { .dp-pair { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-actions">
+  <h1>👥 {% trans "Duplicates" %}</h1>
+  <a href="{% url 'player_list' %}" class="btn btn-secondary">← {% trans "Players" %}</a>
+</div>
+<p style="color:#475569; max-width:760px;">{% trans "Players with the same or a very similar name. If they are the same one, join them: all the results, medals and tournaments go to the one you keep. This cannot be undone." %}</p>
+
+{% for a, b, sure in pairs %}
+<div class="card dp-pair">
+  <div class="dp-tag{% if sure %} sure{% endif %}">{% if sure %}{% trans "Same name" %}{% else %}{% trans "Similar: check it" %}{% endif %}</div>
+  {% include 'players/_duplicate_side.html' with p=a other=b %}
+  {% include 'players/_duplicate_side.html' with p=b other=a %}
+  <div class="dp-diff">
+    <form method="post" action="{% url 'player_not_same' %}">{% csrf_token %}
+      <input type="hidden" name="keep" value="{{ a.pk }}"><input type="hidden" name="drop" value="{{ b.pk }}">
+      <button class="btn btn-secondary btn-sm">{% trans "They are different" %}</button>
+    </form>
+  </div>
+</div>
+{% empty %}
+<div class="card" style="text-align:center; padding:2rem; color:#64748b;">✓ {% trans "No possible duplicates." %}</div>
+{% endfor %}
+
+<details class="card" style="margin-top:1.5rem;">
+  <summary style="cursor:pointer; font-weight:700;">{% trans "Join two players that are not in the list above" %}</summary>
+  <form method="post" action="{% url 'player_merge' %}" style="display:flex; gap:0.8rem; flex-wrap:wrap; align-items:end; margin-top:0.8rem;"
+        onsubmit="return confirm('{% filter escapejs %}{% trans "Join these two players? This cannot be undone." %}{% endfilter %}');">
+    {% csrf_token %}
+    <label>{% trans "Keep" %}<br><select name="keep" required><option value="">—</option>{% for p in players %}<option value="{{ p.pk }}">{{ p.name }}{% if p.school %} · {{ p.school }}{% endif %}</option>{% endfor %}</select></label>
+    <label>{% trans "Remove (its results go to the other one)" %}<br><select name="drop" required><option value="">—</option>{% for p in players %}<option value="{{ p.pk }}">{{ p.name }}{% if p.school %} · {{ p.school }}{% endif %}</option>{% endfor %}</select></label>
+    <button class="btn btn-primary">{% trans "Join" %}</button>
+  </form>
+</details>
+{% endblock %}

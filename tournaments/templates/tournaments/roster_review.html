@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Review the list" %} – {{ tournament.name }}{% endblock %}
+{% block extra_head %}
+<style>
+.rv-cards { display:flex; gap:0.6rem; flex-wrap:wrap; margin-bottom:1rem; }
+.rv-card { background:#fff; border-radius:12px; padding:0.6rem 1rem; box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+.rv-card b { font-size:1.5rem; margin-right:0.3rem; }
+.rv-doubt { background:#fffbeb; border:1px solid #fcd34d; }
+.rv-doubt td, .rv-group td { font-size:0.88rem; vertical-align:middle; }
+.rv-group { margin-bottom:0.8rem; }
+.rv-head { display:flex; gap:0.8rem; align-items:center; flex-wrap:wrap; }
+.rv-head label { margin-left:auto; font-size:0.85rem; }
+.rv-tag { font-size:0.72rem; border-radius:99px; padding:0.05rem 0.5rem; background:#f1f5f9; color:#475569; white-space:nowrap; }
+.rv-tag.new { background:#dcfce7; color:#166534; }
+.rv-tag.warn { background:#fef3c7; color:#92400e; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-actions">
+  <div>
+    <h1>{% trans "Review the list" %}</h1>
+    <div style="color:#64748b; font-size:0.85rem;">{{ tournament.name }} · {{ tournament.date }}</div>
+  </div>
+  <a href="{% url 'roster_upload' tournament.pk %}" class="btn btn-secondary">← {% trans "Another file" %}</a>
+</div>
+
+<div class="rv-cards">
+  <div class="rv-card"><b>{{ known_count }}</b>{% trans "known players" %}</div>
+  <div class="rv-card"><b>{{ new_count }}</b>{% trans "new players" %}</div>
+  {% if doubts %}<div class="rv-card rv-doubt"><b>{{ doubts|length }}</b>{% trans "to decide" %}</div>{% endif %}
+</div>
+
+{% if errors %}
+<div class="card" style="border-left:5px solid #ef4444;"><b>{% trans "Rows with something wrong in the file" %}</b>
+  <ul style="margin:0.4rem 0 0; padding-left:1.2rem; font-size:0.88rem;">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if repeated %}
+<p style="font-size:0.88rem; color:#64748b;">{% trans "Repeated in the file (entered only once):" %} {% for r in repeated %}{{ r.person.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+{% endif %}
+
+<form method="post">
+{% csrf_token %}
+{% if doubts %}
+<div class="card rv-doubt">
+  <h2 style="margin-top:0;">{% trans "Are they the same player?" %}</h2>
+  <table>
+    <thead><tr><th>{% trans "In the file" %}</th><th>{% trans "In the app" %}</th></tr></thead>
+    <tbody>
+    {% for r in doubts %}
+      <tr>
+        <td><b>{{ r.person.name }}</b><br>{% if r.person.birth_year %}{{ r.person.birth_year }} · {% endif %}{{ r.person.division }}{% if r.person.school %} · {{ r.person.school }}{% endif %}</td>
+        <td><select name="who_{{ r.n }}" required>
+          <option value="">{% trans "— Choose —" %}</option>
+          {% for p in r.candidates %}<option value="{{ p.pk }}">{% trans "It is" %} {{ p.name }}{% if p.birth_year %} · {{ p.birth_year }}{% endif %}{% if p.division %} · {{ p.division }}{% endif %}{% if p.school %} · {{ p.school }}{% endif %}</option>{% endfor %}
+          <option value="new">{% trans "It is a new player" %}</option>
+        </select></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<h2>{% trans "Category of each group" %}</h2>
+{% for g in groups %}
+<div class="card rv-group">
+  <div class="rv-head">
+    <b>{{ g.base|default:_("No age group") }} · {% if g.gender == 'K' %}{% trans "Girls" %}{% else %}{% trans "Boys" %}{% endif %}</b>
+    <span class="rv-tag">{{ g.rows|length }} {% trans "player(s)" %}</span>
+    {% if g.unknown %}<span class="rv-tag warn">{% trans "New age group: it will be created" %}</span>{% endif %}
+    <label>{% trans "They play in" %}
+      <select name="group_{{ g.n }}">
+        <option value="">{% trans "No category yet" %}</option>
+        {% for d in divisions %}<option value="{{ d.pk }}"{% if g.division.pk == d.pk %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        {% if g.name %}
+        <option value="new"{% if not g.division %} selected{% endif %}>+ {% blocktrans with name=g.name %}New category "{{ name }}"{% endblocktrans %}</option>
+        {% if g.base != g.name %}<option value="both">+ {% blocktrans with name=g.base %}New category "{{ name }}" (boys and girls together){% endblocktrans %}</option>{% endif %}
+        {% endif %}
+      </select></label>
+  </div>
+  <details style="margin-top:0.5rem;"><summary style="cursor:pointer; font-size:0.85rem;">{% trans "See the players" %}</summary>
+  <table>
+    <tbody>
+    {% for r in g.rows %}
+      <tr><td><b>{{ r.person.name }}</b></td><td>{{ r.person.birth_year|default:"" }}</td><td>{{ r.person.school|default:_("Independent") }}</td>
+      <td>{% if r.player %}<span class="rv-tag">{% trans "already known" %}{% if r.player.name != r.person.name %}: {{ r.player.name }}{% endif %}</span>{% for d in r.entered %} <span class="rv-tag">{% trans "already in" %} {{ d.name }}</span>{% endfor %}{% elif r.candidates %}<span class="rv-tag warn">{% trans "to decide" %}</span>{% else %}<span class="rv-tag new">{% trans "new" %}</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></details>
+</div>
+{% endfor %}
+
+{% if missing %}
+<p style="font-size:0.88rem; color:#92400e;">⚠ {% trans "Already in the tournament but not in this file (they stay in):" %} {% for p in missing %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+{% endif %}
+<button class="btn btn-primary" style="margin-top:0.6rem;">✔ {% trans "Enter these players in the tournament" %}</button>
+</form>
+{% endblock %}

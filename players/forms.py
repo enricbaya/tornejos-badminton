@@ -1,4 +1,5 @@
 from django import forms
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from .models import Player, Team, DivisionCategory
 
@@ -19,9 +20,14 @@ def _division_choices(owner):
 class PlayerForm(forms.ModelForm):
     """Form used to create and edit players."""
 
+    everywhere = forms.BooleanField(
+        required=False, label=_("Also correct the tournaments already played"),
+        help_text=_("Tick it if the school or the age group was wrong. Leave it unticked if the player has changed: "
+                    "past tournaments keep the old one."))
+
     class Meta:
         model = Player
-        fields = ['name', 'display_name', 'age', 'gender', 'division', 'school']
+        fields = ['name', 'display_name', 'birth_year', 'gender', 'division', 'school']
         widgets = {'school': forms.TextInput(attrs={'list': 'school-options', 'autocomplete': 'off'})}
 
     def __init__(self, *args, owner=None, **kwargs):
@@ -34,9 +40,19 @@ class PlayerForm(forms.ModelForm):
         """
         super().__init__(*args, **kwargs)
         self.school_options = []
+        from tournaments.attendance import played_before_today
+        if not self.instance.pk or not played_before_today(self.instance):
+            del self.fields['everywhere']
         if owner is not None:
             self.fields['division'].widget = forms.Select(choices=_division_choices(owner))
             self.school_options = school_options(owner)
+
+    def clean_birth_year(self):
+        year = self.cleaned_data.get('birth_year')
+        this_year = timezone.localdate().year
+        if year is not None and not this_year - 100 <= year < this_year:
+            raise forms.ValidationError(_("Write the four digits of the year of birth."))
+        return year
 
     def clean_school(self):
         value = ' '.join(self.cleaned_data.get('school', '').split())

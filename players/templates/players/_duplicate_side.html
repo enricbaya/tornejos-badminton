@@ -1,0 +1,9 @@
+{% load i18n %}
+<div class="dp-who">
+  <b>{{ p.name }}</b>
+  <small>{{ p.get_gender_display }}{% if p.birth_year %} · {{ p.birth_year }}{% endif %}{% if p.division %} · {{ p.division }}{% endif %} · {{ p.school_display }} · {% blocktrans count n=p.tournament_count %}{{ n }} tournament{% plural %}{{ n }} tournaments{% endblocktrans %}</small>
+  <form method="post" action="{% url 'player_merge' %}" onsubmit="return confirm('{% filter escapejs %}{% trans "Join these two players? This cannot be undone." %}{% endfilter %}');">{% csrf_token %}
+    <input type="hidden" name="keep" value="{{ p.pk }}"><input type="hidden" name="drop" value="{{ other.pk }}">
+    <button class="btn btn-primary btn-sm">{% trans "They are the same: keep this one" %}</button>
+  </form>
+</div>

@@ -505,7 +505,8 @@ class AttendanceMigrationTest(TransactionTestCase):
             ex = MigrationExecutor(connection)
             ex.migrate(latest)
             from .models import Attendance
-            self.assertEqual(sorted(Attendance.objects.values_list('tournament_id', 'player_id', 'arrived', 'withdrawn')),
+            marked = Attendance.objects.exclude(arrived=False, withdrawn=False)  # the others only have the school then
+            self.assertEqual(sorted(marked.values_list('tournament_id', 'player_id', 'arrived', 'withdrawn')),
                              sorted([(ts[1].pk, anna.pk, False, True), (ts[1].pk, bru.pk, True, False)]))
             ex = MigrationExecutor(connection)
             ex.migrate(old)

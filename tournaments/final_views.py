@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, render
 from django.utils.translation import gettext as _
 
-from .attendance import annotate
+from .attendance import annotate, apply_profiles
 from .models import Match, Tournament
 
 MEDAL_NAMES = {'gold': "Gold", 'silver': "Silver", 'bronze': "Bronze"}
@@ -21,8 +21,13 @@ def tournament_medals(tournament):
         else:
             podiums = [{'label': '', 'gold': ctx['gold'], 'silver': ctx['silver'], 'bronze': ctx['bronze']}]
         podiums = [p for p in podiums if p['gold'] or p['silver'] or p['bronze']]
+        # Players entered but nothing played yet: there are no medals, even if a podium can be computed.
+        started = d.matches.filter(status='completed').exists() or d.medal_overrides.exists()
         result.append({'division': d, 'podiums': podiums,
-                       'done': not d.matches.filter(status__in=['pending', 'in_progress']).exists()})
+                       'done': started and not d.matches.filter(status__in=['pending', 'in_progress']).exists()})
+    apply_profiles(tournament, [p for entry in result for podium in entry['podiums']
+                                for medal in ('gold', 'silver', 'bronze')
+                                for team in podium[medal] for p in team.players])
     return result
 
 
@@ -123,7 +128,8 @@ def club_backup(request):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         players = [
-            {'name': p.name, 'display_name': p.display_name, 'age': p.age, 'gender': p.gender, 'division': p.division, 'school': p.school}
+            {'name': p.name, 'display_name': p.display_name, 'age': p.age, 'birth_year': p.birth_year,
+             'gender': p.gender, 'division': p.division, 'school': p.school}
             for p in Player.objects.filter(owner=request.user).order_by('name')
         ]
         z.writestr('jugadors.json', json.dumps(players, ensure_ascii=False, indent=2))

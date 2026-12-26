@@ -154,6 +154,8 @@ def compute_subgroup_medals(division):
     Manual corrections (MedalOverride with this subgroup label) replace the computed podium of that subgroup.
     """
     ranking = rank_teams(division)
+    from .attendance import apply_profiles
+    apply_profiles(division.tournament, [p for r in ranking for p in r['team'].players])
     labels = subgroup_labels([r['team'] for r in ranking])
     overrides = {}
     for o in division.medal_overrides.exclude(subgroup='').select_related('team').order_by('order'):

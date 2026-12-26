@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% block title %}{% trans "Upload the list of players" %} – {{ tournament.name }}{% endblock %}
+{% block content %}
+<div class="page-actions">
+  <div>
+    <h1>📂 {% trans "Upload the list of players" %}</h1>
+    <div style="color:#64748b; font-size:0.85rem;">{{ tournament.name }} · {{ tournament.date }}</div>
+  </div>
+  <a href="{% url 'tournament_registrations' tournament.pk %}" class="btn btn-secondary">← {% trans "Registrations" %}</a>
+</div>
+<div class="card" style="max-width:720px;">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="form-group">
+      <label for="excel_file">{% trans "Excel file (.xlsx)" %}</label>
+      <input id="excel_file" type="file" name="excel_file" accept=".xlsx" required>
+    </div>
+    <button class="btn btn-primary">{% trans "Review the list" %} →</button>
+    <a href="{% url 'player_template_download' %}" class="btn btn-secondary">⬇ {% trans "Download template" %}</a>
+  </form>
+  <ul style="color:#475569; font-size:0.9rem; margin:1.2rem 0 0; padding-left:1.2rem;">
+    <li>{% trans "Name and gender are enough. Year of birth, age group and school are also read, whatever the order of the columns." %}</li>
+    <li>{% trans "Players from previous tournaments are recognised and keep their history." %}</li>
+    <li>{% trans "Nothing is saved yet: you will see the result first." %}</li>
+  </ul>
+</div>
+{% endblock %}

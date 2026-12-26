@@ -42,6 +42,7 @@
   <div class="btn-group">
     <a href="{% url 'tournament_run' tournament.pk %}" class="btn btn-secondary">← {% trans "Tournament run" %}</a>
     <button type="button" class="btn btn-secondary" onclick="window.print()">🖨 {% trans "Print / save as PDF" %}</button>
+    <a href="{% url 'player_results' %}?tournament={{ tournament.pk }}" class="btn btn-secondary">🏆 {% trans "Result by age group and gender" %}</a>
     <a href="{% url 'tournament_diplomas' tournament.pk %}" class="btn btn-primary" target="_blank">📜 {% trans "Medal diplomas" %}</a>
     <a href="{% url 'tournament_diplomas' tournament.pk %}?all=1" class="btn btn-secondary" target="_blank">📜 {% trans "Diplomas for everyone" %}</a>
   </div>

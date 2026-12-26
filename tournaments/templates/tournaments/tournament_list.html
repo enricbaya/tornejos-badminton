@@ -47,6 +47,7 @@
             <div class="btn-group">
                 <a href="{% url 'tournament_detail' tournament.pk %}" class="btn btn-secondary btn-sm">{% trans "Open" %}</a>
                 <a href="{% url 'tournament_edit' tournament.pk %}" class="btn btn-secondary btn-sm">{% trans "Edit" %}</a>
+                {% if not tournament.is_demo %}<a href="{% url 'tournament_copy' tournament.pk %}" class="btn btn-secondary btn-sm" title="{% trans 'New tournament with the same set-up' %}">📑 {% trans "Copy" %}</a>{% endif %}
             </div>
         </td>
     </tr>

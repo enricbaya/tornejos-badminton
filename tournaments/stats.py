@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from .attendance import annotate
-from .models import Match, MedalOverride, Tournament
+from .models import Attendance, Division, Match, MedalOverride, Tournament
 
 MEDAL_ORDER = {'gold': 0, 'silver': 1, 'bronze': 2}
 MEDAL_ICON = {'gold': '🥇', 'silver': '🥈', 'bronze': '🥉'}
@@ -103,13 +103,21 @@ def _finish(row):
 # ---------------------------------------------------------------------------
 
 def _fingerprint(tournament):
-    """Changes with every result, also when one is corrected, and with the manual medals."""
+    """Changes with every result, also when one is corrected, with the manual medals and with who
+    the players are (two records joined, or an age group corrected)."""
     import hashlib
     results = list(Match.objects.filter(division__tournament=tournament).order_by('pk')
                    .values_list('pk', 'status', 'team1_id', 'team2_id', 'winner_id', 'score'))
     manual = list(MedalOverride.objects.filter(division__tournament=tournament).order_by('pk')
                   .values_list('division_id', 'subgroup', 'medal', 'order', 'team_id'))
-    return hashlib.sha1(repr((results, manual)).encode()).hexdigest()[:16]
+    config = list(Division.objects.filter(tournament=tournament).order_by('pk')
+                  .values_list('pk', 'name', 'tournament_type', 'final_split', 'medals_by_age_group',
+                               'gold_count', 'silver_count', 'bronze_count'))
+    people = list(Division.teams.through.objects.filter(division__tournament=tournament).order_by('pk')
+                  .values_list('division_id', 'team_id', 'team__player1_id', 'team__player2_id'))
+    profiles = list(Attendance.objects.filter(tournament=tournament).order_by('player_id')
+                    .values_list('player_id', 'age_group'))
+    return hashlib.sha1(repr((results, manual, config, people, profiles)).encode()).hexdigest()[:16]
 
 
 def medal_map(tournament):
@@ -194,24 +202,24 @@ def school_stats(tournaments):
     """Season table per school: players, participations, matches, wins and medals."""
     schools = defaultdict(lambda: dict(_empty(), players=set(), participations=0, per_tournament={},
                                        gold=0, silver=0, bronze=0))
-    school_of = {}
+    school_of = {}  # the school of each player in each tournament: it can change
     for t in tournaments:
-        for p in _participants(t):
+        for p in annotate(t, _participants(t)):
             name = p.school or _("Independent")
-            school_of[p.pk] = name
+            school_of[t.pk, p.pk] = name
             s = schools[name]
             s['players'].add(p.pk)
             s['participations'] += 1
             s['per_tournament'][t.pk] = s['per_tournament'].get(t.pk, 0) + 1
         for pk, medals in medal_map(t).items():
-            if pk in school_of:
+            if (t.pk, pk) in school_of:
                 for md in medals:
-                    schools[school_of[pk]][md['medal']] += 1
+                    schools[school_of[t.pk, pk]][md['medal']] += 1
     for m in _completed_matches(tournaments):
         for team, own_is_team1 in ((m.team1, True), (m.team2, False)):
             won = m.winner_id == team.pk
             for p in team.players:
-                name = p.school or _("Independent")
+                name = school_of.get((m.division.tournament_id, p.pk)) or p.school or _("Independent")
                 _add_match(schools[name], m, own_is_team1, won)
     rows = []
     for name, s in schools.items():
