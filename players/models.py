@@ -36,10 +36,43 @@ class DivisionCategory(models.Model):
         return self.name
 
 
+# Words that belong to the surname that follows them ("de la Fuente", "El Amrani").
+_SURNAME_PARTICLES = {
+    'd', 'da', 'das', 'de', 'del', 'dels', 'den', 'der', 'des', 'di', 'do', 'dos',
+    'al', 'ait', 'ben', 'bin', 'ibn', 'el', 'els', 'la', 'las', 'les', 'los', 'van', 'von',
+}
+
+
+def _first_surname(words):
+    """The first surname of a list of words, with its particles ("de la Fuente")."""
+    for i, word in enumerate(words):
+        if word.lower().strip("'’") not in _SURNAME_PARTICLES:
+            return words[:i + 1]
+    return words
+
+
+def short_name(full_name):
+    """First name and first surname: "Pau Garcia Puig" → "Pau Garcia".
+
+    It never shows more than that. With a compound first name ("Anna Maria Vila") the
+    result is "Anna Maria": the club can write another one in ``Player.display_name``.
+    """
+    surnames, comma, given = (full_name or '').partition(',')
+    if comma and given.split() and surnames.split():  # "Garcia Puig, Pau"
+        return ' '.join(given.split()[:1] + _first_surname(surnames.split()))
+    words = (full_name or '').replace(',', ' ').split()
+    return ' '.join(words[:1] + _first_surname(words[1:]))
+
+
 class Player(models.Model):
     """Represent a player participating in tournaments."""
 
     name = models.CharField(max_length=100, verbose_name=_("Name"))
+    display_name = models.CharField(
+        max_length=100, blank=True, default='', verbose_name=_("Public name"),
+        help_text=_("Name shown on the public pages, the big screen and the court page. "
+                    "Leave it empty to show the first name and the first surname only."),
+    )
     age = models.IntegerField(verbose_name=_("Age"), blank=True, null=True)
     GENDER_CHOICES = [
         ('M', _("Male")),
@@ -57,16 +90,6 @@ class Player(models.Model):
         verbose_name=_("Resting until"),
         help_text=_("The player is resting and cannot start new matches before this time."),
     )
-    has_arrived = models.BooleanField(
-        default=False,
-        verbose_name=_("Arrived"),
-        help_text=_("Whether the player has checked in at the judge table."),
-    )
-    withdrawn = models.BooleanField(
-        default=False,
-        verbose_name=_("Withdrawn"),
-        help_text=_("The player has left the tournament: their pending matches are lost by walk-over."),
-    )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -75,6 +98,11 @@ class Player(models.Model):
         verbose_name=_("Club user"),
     )
 
+
+    @property
+    def public_name(self):
+        """Name for the pages anybody can open: never the second surname (players are minors)."""
+        return self.display_name.strip() or short_name(self.name)
 
     @property
     def school_display(self):
@@ -124,6 +152,11 @@ class Team(models.Model):
             bool: ``True`` when ``player2`` is missing, else ``False``.
         """
         return self.player2 is None
+
+    @property
+    def public_name(self):
+        """Name of the team for the public pages (see ``Player.public_name``)."""
+        return ' & '.join(p.public_name for p in self.players)
 
     @property
     def school_label(self):

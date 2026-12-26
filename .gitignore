@@ -12,3 +12,5 @@ staticfiles/
 # Backup archives produced by the `backup` service
 /backups/
 /development/
+# Dades privades del servidor (no pujar mai)
+CLAUDE.local.md

@@ -14,7 +14,7 @@
 {% if participants %}
 <form class="player-finder" onsubmit="return false;" style="margin:-0.5rem 0 1.25rem; display:flex; gap:0.5rem; max-width:480px;">
     <input type="search" id="player-finder" list="player-finder-list" placeholder="🔎 {% trans 'Find a player…' %}" autocomplete="off" style="flex:1; min-height:44px; border-radius:12px; padding:0 0.9rem; border:1.5px solid #d4d4d8; font-size:1rem;">
-    <datalist id="player-finder-list">{% for p in participants %}<option value="{{ p.name }}{% if p.school %} · {{ p.school }}{% endif %}" data-url="{% url 'public_player' tournament.pk p.pk %}">{% endfor %}</datalist>
+    <datalist id="player-finder-list">{% for p in participants %}<option value="{{ p.public_name }}{% if p.school %} · {{ p.school }}{% endif %}" data-url="{% url 'public_player' tournament.pk p.pk %}">{% endfor %}</datalist>
 </form>
 <script>
 (function () {
@@ -159,7 +159,7 @@
             <td>{{ match.match_round }}</td>
             <td style="color:#888; font-size:0.85rem;">{% if match.match_number %}#{{ match.match_number }}{% else %}–{% endif %}{% if match.status != 'completed' %} {{ match|court_tag }}{% endif %}</td>
             {% if match.bracket_label and not match.team1 %}
-            <td colspan="2" style="color:#888; font-style:italic;">{{ match.bracket_label|bracket_label_i18n }}</td>
+            <td colspan="2" style="color:#888; font-style:italic;">{% source_label match %}</td>
             {% else %}
             <td>
                 {{ match.team1|team_html:tournament.pk }}{{ match.t1_seed }}
@@ -171,7 +171,7 @@
             </td>
             {% endif %}
             <td>{{ match.score|default:"–" }}</td>
-            <td>{% if match.winner %}{{ match.winner.name }}{% if match.walkover %} <span class="badge badge-walkover">WO</span>{% endif %}{% else %}–{% endif %}</td>
+            <td>{% if match.winner %}{{ match.winner.public_name }}{% if match.walkover %} <span class="badge badge-walkover">WO</span>{% endif %}{% else %}–{% endif %}</td>
             <td>
                 {% if match.status == 'completed' %}<span class="badge badge-completed">{% trans "Completed" %}</span>
                 {% elif match.status == 'in_progress' %}<span class="badge badge-in-progress">{% trans "In progress" %}</span>

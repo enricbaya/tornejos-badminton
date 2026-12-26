@@ -1,6 +1,6 @@
 {% extends 'base_viewer.html' %}
 {% load i18n tournament_extras %}
-{% block title %}{{ player.name }} – {{ tournament.name }}{% endblock %}
+{% block title %}{{ player.public_name }} – {{ tournament.name }}{% endblock %}
 
 {% block extra_head %}{{ block.super }}
 <style>
@@ -49,9 +49,9 @@
 <div style="margin-bottom:0.8rem;"><a href="{% url 'public_tournament' tournament.pk %}" class="btn btn-secondary btn-sm">← {{ tournament.name }}</a></div>
 
 <div class="pp-head">
-  <div class="pp-avatar">{{ player.name|slice:":1"|upper }}</div>
+  <div class="pp-avatar">{{ player.public_name|slice:":1"|upper }}</div>
   <div>
-    <h1 class="pp-name">{{ player.name }}</h1>
+    <h1 class="pp-name">{{ player.public_name }}</h1>
     <div class="pp-meta">
       <span>🏫 {{ player.school_display }}</span>
       {% if player.division %}<span>{{ player.division }}</span>{% endif %}
@@ -80,7 +80,7 @@
       {% else %}<b>–</b>{% endif %}
     </div>
     <div class="pp-body">
-      <div class="pp-opp">{% trans "vs" %} {% if m.opp %}{{ m.opp|team_html:tournament.pk }}{% elif m.bracket_label %}{{ m.bracket_label|bracket_label_i18n }}{% else %}{% trans "to be decided" %}{% endif %}</div>
+      <div class="pp-opp">{% trans "vs" %} {% if m.opp %}{{ m.opp|team_html:tournament.pk }}{% elif m.bracket_label %}{% source_label m %}{% else %}{% trans "to be decided" %}{% endif %}</div>
       <div class="pp-sub"><a href="{% url 'public_tournament' tournament.pk %}#div-{{ m.division.pk }}">{{ m.division.name }}</a>{% if m.phase == 'group' and m.group_number %} · {% blocktrans with n=m.group_number %}Group {{ n }}{% endblocktrans %}{% endif %}{% if m.match_number %} · #{{ m.match_number }}{% endif %}</div>
     </div>
     {% if m.status == 'in_progress' %}<span class="pp-res" style="color:var(--accent-text);">{% trans "In progress" %}</span>{% endif %}

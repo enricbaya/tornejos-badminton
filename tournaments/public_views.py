@@ -89,7 +89,8 @@ def public_tournament(request, pk):
         matches = list(
             d.matches
             .exclude(match_number=None)
-            .select_related('team1__player1', 'team1__player2', 'team2__player1', 'team2__player2', 'winner')
+            .select_related('team1__player1', 'team1__player2', 'team2__player1', 'team2__player2',
+                            'winner__player1', 'winner__player2')
             .order_by('match_round', 'match_number')
         )
         _apply_seed_labels(matches, seed_lookup)
@@ -117,6 +118,7 @@ def public_tournament(request, pk):
 
     return render(request, 'tournaments/public/tournament.html', {
         'tournament': tournament,
+        'public_names': True,
         'division_data': division_data,
         'participants': tournament_participants(tournament),
     })
@@ -143,7 +145,8 @@ def public_schedule(request, pk):
     matches = list(
         Match.objects
         .filter(division__tournament=tournament, scheduled_time__isnull=False)
-        .select_related('division', 'team1__player1', 'team1__player2', 'team2__player1', 'team2__player2', 'winner')
+        .select_related('division', 'team1__player1', 'team1__player2', 'team2__player1', 'team2__player2',
+                            'winner__player1', 'winner__player2')
         .order_by('scheduled_time', 'court')
     )
     seed_lookup = _build_seed_lookup(tournament)
@@ -155,6 +158,7 @@ def public_schedule(request, pk):
     from .live_info import compute_delay
     return render(request, 'tournaments/public/public_schedule.html', {
         'tournament': tournament,
+        'public_names': True,
         'matches': matches,
         'now': now,
         'delay': compute_delay(tournament, now),
@@ -221,7 +225,8 @@ def public_player(request, pk, player_pk):
         Match.objects
         .filter(division__tournament=tournament)
         .filter(Q(team1__pk__in=team_pks) | Q(team2__pk__in=team_pks))
-        .select_related('division', 'team1__player1', 'team1__player2', 'team2__player1', 'team2__player2', 'winner')
+        .select_related('division', 'team1__player1', 'team1__player2', 'team2__player1', 'team2__player2',
+                            'winner__player1', 'winner__player2')
         .order_by('scheduled_time', 'match_round', 'match_number')
     )
     playing_pks, resting = get_busy_info()
@@ -258,6 +263,7 @@ def public_player(request, pk, player_pk):
         from .stats import player_season_stats
         season = player_season_stats(player, tournament.date)
     return render(request, 'tournaments/public/player.html', {
+        'public_names': True,
         'season': season,
         'tournament': tournament,
         'delay': delay,

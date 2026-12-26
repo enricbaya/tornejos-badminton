@@ -1,6 +1,7 @@
 """Last-minute changes on tournament day: walk-overs, withdrawn players."""
 from django.db import transaction
 
+from .attendance import states, update
 from .models import Match
 from .scheduler import advance_bracket, fill_playoff_bracket_from_group
 
@@ -20,8 +21,8 @@ def after_result(match):
         fill_playoff_bracket_from_group(match.division, match.group_number)
 
 
-def record_walkover(match, winner, court=''):
-    """Complete a match as walk-over for ``winner`` (the player who showed up)."""
+def store_walkover(match, winner, court=''):
+    """Save the walk-over without moving the bracket forward."""
     match.winner = winner
     match.score = walkover_score(match, winner)
     match.status = 'completed'
@@ -29,17 +30,21 @@ def record_walkover(match, winner, court=''):
     if court:
         match.entered_by_court = str(court)
     match.save()
+
+
+def record_walkover(match, winner, court=''):
+    """Complete a match as walk-over for ``winner`` (the player who showed up)."""
+    store_walkover(match, winner, court)
     after_result(match)
-
-
-def _team_withdrawn(team):
-    return bool(team) and any(p.withdrawn for p in team.players)
 
 
 def apply_withdrawals(tournament):
     """Give a walk-over to the opponent of a withdrawn player in every pending match
     where both sides are known. Repeats while new matches get filled by the bracket.
     Returns the number of walk-overs recorded."""
+    _arrived, withdrawn = states(tournament)
+    if not withdrawn:
+        return 0
     total = 0
     for _round in range(20):
         found = 0
@@ -49,7 +54,7 @@ def apply_withdrawals(tournament):
               .select_related('division__tournament', 'team1__player1', 'team1__player2',
                               'team2__player1', 'team2__player2'))
         for m in qs:
-            out1, out2 = _team_withdrawn(m.team1), _team_withdrawn(m.team2)
+            out1, out2 = (any(p.pk in withdrawn for p in t.players) for t in (m.team1, m.team2))
             if out1 == out2:
                 continue  # nobody withdrawn, or both: the judge table decides
             with transaction.atomic():
@@ -62,14 +67,11 @@ def apply_withdrawals(tournament):
 
 
 def withdraw_player(player, tournament):
-    """Mark the player as withdrawn and lose all their pending matches by walk-over."""
-    player.withdrawn = True
-    player.has_arrived = False
-    player.save(update_fields=['withdrawn', 'has_arrived'])
+    """Mark the player as withdrawn from this tournament and lose all their pending matches by walk-over."""
+    update(tournament, player, withdrawn=True, arrived=False)
     return apply_withdrawals(tournament)
 
 
-def reinstate_player(player):
+def reinstate_player(player, tournament):
     """Undo a withdrawal for the matches still to come (walk-overs already given stay)."""
-    player.withdrawn = False
-    player.save(update_fields=['withdrawn'])
+    update(tournament, player, withdrawn=False)

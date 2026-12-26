@@ -63,7 +63,7 @@ def _court_count_today(tournament, now):
     return max((d.court_count for d in (today or days)), default=0)
 
 
-def _blockers(match, playing, resting, now, court_of_player):
+def _blockers(match, playing, resting, now, court_of_player, withdrawn, public=False):
     """Why the match cannot start right now (list of short texts; empty = it can start).
 
     Players who have not checked in at reception do NOT block a call: calling them is
@@ -75,40 +75,41 @@ def _blockers(match, playing, resting, now, court_of_player):
     out = []
     for t in (match.team1, match.team2):
         for p in t.players:
-            if p.withdrawn:
-                out.append(_("%(name)s has withdrawn") % {'name': p.name})
+            name = p.public_name if public else p.name
+            if p.pk in withdrawn:
+                out.append(_("%(name)s has withdrawn") % {'name': name})
             elif p.pk in playing:
                 c = court_of_player.get(p.pk)
-                out.append(_("%(name)s is playing on court %(court)s") % {'name': p.name, 'court': c}
-                           if c else _("%(name)s is playing") % {'name': p.name})
+                out.append(_("%(name)s is playing on court %(court)s") % {'name': name, 'court': c}
+                           if c else _("%(name)s is playing") % {'name': name})
             elif p.pk in resting and resting[p.pk] > now:
                 # Same rule as check_match_startable: any remaining rest blocks the start.
                 mins = int((resting[p.pk] - now).total_seconds() // 60) + 1
-                out.append(_("%(name)s is resting (%(min)s min)") % {'name': p.name, 'min': mins})
+                out.append(_("%(name)s is resting (%(min)s min)") % {'name': name, 'min': mins})
     return out
 
 
-def _rest_wait(match, playing, resting, now):
+def _rest_wait(match, playing, resting, now, withdrawn):
     """Minutes until every player has rested, when rest is the only blocker; else None."""
     if match.team1 is None or match.team2 is None:
         return None
     wait = 0
     for t in (match.team1, match.team2):
         for p in t.players:
-            if p.withdrawn or p.pk in playing:
+            if p.pk in withdrawn or p.pk in playing:
                 return None
             if p.pk in resting and resting[p.pk] > now:
                 wait = max(wait, int((resting[p.pk] - now).total_seconds() // 60) + 1)
     return wait or None
 
 
-def _not_arrived(match):
+def _not_arrived(match, arrived):
     if match.team1 is None or match.team2 is None:
         return []
-    return [p.name for t in (match.team1, match.team2) for p in t.players if not p.has_arrived]
+    return [p.name for t in (match.team1, match.team2) for p in t.players if p.pk not in arrived]
 
 
-def court_plan(tournament, now=None):
+def court_plan(tournament, now=None, public=False):
     """What happens on every court right now. One dict per court, in court order:
 
     * ``active``   – match being played on the court (or None)
@@ -120,12 +121,15 @@ def court_plan(tournament, now=None):
     * ``not_arrived`` – players of the proposal who did not check in at reception
 
     The loudspeaker panel, the "next per court" list and the court referee page all use
-    this, so they always agree on which match is next.
+    this, so they always agree on which match is next. ``public`` writes the public name of
+    the players in the explanations (court page).
     """
+    from .attendance import states
     from .player_status import get_busy_info
 
     now = now or timezone.now()
     playing, resting = get_busy_info()
+    arrived, withdrawn = states(tournament)
     in_progress = list(Match.objects.filter(division__tournament=tournament, status='in_progress')
                        .select_related('division', 'team1__player1', 'team1__player2',
                                        'team2__player1', 'team2__player2'))
@@ -147,10 +151,10 @@ def court_plan(tournament, now=None):
         .order_by(models_F_asc('scheduled_time'), 'match_round', 'match_number', 'pk')
     )
     for m in pending:
-        m.blockers = _blockers(m, playing, resting, now, court_of_player)
-        m.not_arrived = _not_arrived(m)
+        m.blockers = _blockers(m, playing, resting, now, court_of_player, withdrawn, public)
+        m.not_arrived = _not_arrived(m, arrived)
         # Minutes until the match can start when only rest stops it (None otherwise).
-        m.rest_wait = _rest_wait(m, playing, resting, now) if m.blockers else 0
+        m.rest_wait = _rest_wait(m, playing, resting, now, withdrawn) if m.blockers else 0
 
     def players_of(m):
         return {p.pk for t in (m.team1, m.team2) if t for p in t.players}
@@ -211,7 +215,8 @@ def court_plan(tournament, now=None):
             # The planned match could be played, but one of its players is called on another court.
             from django.utils.translation import gettext as _
             e['due_blockers'] = [
-                _("%(name)s is called on court %(court)s") % {'name': p.name, 'court': called_on[p.pk]}
+                _("%(name)s is called on court %(court)s") % {'name': p.public_name if public else p.name,
+                                                              'court': called_on[p.pk]}
                 for t in (d.team1, d.team2) if t for p in t.players if p.pk in called_on]
     # The table may start the planned match before the rest is over ("Start anyway") when rest
     # is the only problem and its players are not called on another court.

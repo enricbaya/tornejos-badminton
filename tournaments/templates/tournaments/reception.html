@@ -52,7 +52,7 @@
        data-text="{{ p.name|lower }} {{ p.school|lower }} {{ p.division|lower }}"
        data-state="{% if p.withdrawn %}withdrawn{% elif p.has_arrived %}present{% else %}absent{% endif %}">
     {% if not p.withdrawn %}
-    <button type="button" class="rc-check" data-url="{% url 'player_toggle_arrived' p.pk %}" title="{% trans 'Mark as present / not arrived' %}">{% if p.has_arrived %}✓{% endif %}</button>
+    <button type="button" class="rc-check" data-url="{% url 'tournament_player_arrived' tournament.pk p.pk %}" title="{% trans 'Mark as present / not arrived' %}">{% if p.has_arrived %}✓{% endif %}</button>
     {% else %}<span class="rc-check" style="cursor:default;">✕</span>{% endif %}
     <div class="rc-main">
       <div class="rc-name"><a class="player-link" href="{% url 'public_player' tournament.pk p.pk %}" target="_blank">{{ p.name }}</a></div>

@@ -46,46 +46,46 @@
         {% if match.bracket_label %}
             {# Placeholder: participants not yet known #}
             <div class="sched-card sched-upcoming" style="border-left-color:#aaa;"
-                 data-search="{{ match.bracket_label|bracket_label_i18n|lower }}">
+                 {% source_label match as pending_label %}data-search="{{ pending_label|lower }}">
                 <span class="sched-dot dot-upcoming" style="background:#aaa;"></span>
                 <span class="sched-card-no">#{{ match.match_number }}</span>{% if match.court %}<span class="sched-card-court">{% trans "Court" %} {{ match.court }}</span>{% endif %}
-                <span class="sched-card-teams" style="color:#888; font-style:italic;">{{ match.bracket_label|bracket_label_i18n }}</span>
+                <span class="sched-card-teams" style="color:#888; font-style:italic;">{{ pending_label }}</span>
                 <span class="sched-card-div" style="margin-left:auto; font-size:0.8rem; color:#aaa;">{{ match.division.name }}</span>
             </div>
         {% elif match.status == 'completed' %}
             <details class="sched-card sched-done"
-                     data-search="{{ match.team1.name|lower }} {{ match.team2.name|lower }}">
+                     {% team_label match.team1 as n1 %}{% team_label match.team2 as n2 %}data-search="{{ n1|lower }} {{ n2|lower }}">
                 <summary class="sched-card-summary">
                     <span class="sched-dot dot-done"></span>
                     <span class="sched-card-no">#{{ match.match_number }}</span>{% if match.court %}<span class="sched-card-court">{% trans "Court" %} {{ match.court }}</span>{% endif %}
-                    <span class="sched-card-teams">{{ match.team1|team_html:tournament.pk }}{{ match.t1_seed }}{% if match.t1_status == 'playing' %} <span title="{% trans 'Match in progress' %}">🏸</span>{% elif match.t1_status == 'resting' %} <span class="status-badge-rest" style="font-size:0.72rem; color:#d97706; white-space:nowrap;">⏱ <span class="rest-timer" data-until="{{ match.t1_rest_until|unix_ts }}"></span></span>{% endif %} <span class="vs">vs</span> {{ match.team2|team_html:tournament.pk }}{{ match.t2_seed }}{% if match.t2_status == 'playing' %} <span title="{% trans 'Match in progress' %}">🏸</span>{% elif match.t2_status == 'resting' %} <span class="status-badge-rest" style="font-size:0.72rem; color:#d97706; white-space:nowrap;">⏱ <span class="rest-timer" data-until="{{ match.t2_rest_until|unix_ts }}"></span></span>{% endif %}</span>
+                    <span class="sched-card-teams">{% team_link match.team1 %}{{ match.t1_seed }}{% if match.t1_status == 'playing' %} <span title="{% trans 'Match in progress' %}">🏸</span>{% elif match.t1_status == 'resting' %} <span class="status-badge-rest" style="font-size:0.72rem; color:#d97706; white-space:nowrap;">⏱ <span class="rest-timer" data-until="{{ match.t1_rest_until|unix_ts }}"></span></span>{% endif %} <span class="vs">vs</span> {% team_link match.team2 %}{{ match.t2_seed }}{% if match.t2_status == 'playing' %} <span title="{% trans 'Match in progress' %}">🏸</span>{% elif match.t2_status == 'resting' %} <span class="status-badge-rest" style="font-size:0.72rem; color:#d97706; white-space:nowrap;">⏱ <span class="rest-timer" data-until="{{ match.t2_rest_until|unix_ts }}"></span></span>{% endif %}</span>
                     <span class="sched-card-result">{{ match.score|default:"" }}</span>
                     {% if match.walkover %}<span class="badge badge-walkover" style="margin-left:0.5rem;">WO</span>{% endif %}
-                    <span class="sched-card-winner">🏆 {{ match.winner.name|default:"" }}</span>
+                    <span class="sched-card-winner">🏆 {% team_label match.winner %}</span>
                 </summary>
                 <div class="sched-card-detail">
                     <strong>{% trans "Division" %}:</strong> {{ match.division.name }} &nbsp;·&nbsp;
                     <strong>{% trans "Round" %}:</strong> {{ match.match_round }} &nbsp;·&nbsp;
                     <strong>{% trans "Score" %}:</strong> {{ match.score|default:"–" }} &nbsp;·&nbsp;
-                    <strong>{% trans "Winner" %}:</strong> {{ match.winner.name|default:"–" }}
+                    <strong>{% trans "Winner" %}:</strong> {% if match.winner %}{% team_label match.winner %}{% else %}–{% endif %}
                     {% if match.walkover %}&nbsp;·&nbsp;<em>Walk-over</em>{% endif %}
                 </div>
             </details>
         {% elif match.status == 'in_progress' %}
             <div class="sched-card sched-active"
-                 data-search="{{ match.team1.name|lower }} {{ match.team2.name|lower }}">
+                 {% team_label match.team1 as n1 %}{% team_label match.team2 as n2 %}data-search="{{ n1|lower }} {{ n2|lower }}">
                 <span class="sched-dot dot-active"></span>
                 <span class="sched-card-no">#{{ match.match_number }}</span>{% if match.court %}<span class="sched-card-court">{% trans "Court" %} {{ match.court }}</span>{% endif %}
-                <span class="sched-card-teams">{{ match.team1|team_html:tournament.pk }}{{ match.t1_seed }} <span title="{% trans 'Match in progress' %}">🏸</span> <span class="vs">vs</span> {{ match.team2|team_html:tournament.pk }}{{ match.t2_seed }} <span title="{% trans 'Match in progress' %}">🏸</span></span>
+                <span class="sched-card-teams">{% team_link match.team1 %}{{ match.t1_seed }} <span title="{% trans 'Match in progress' %}">🏸</span> <span class="vs">vs</span> {% team_link match.team2 %}{{ match.t2_seed }} <span title="{% trans 'Match in progress' %}">🏸</span></span>
                 <span class="sched-badge-active">{% trans "In progress" %}</span>
                 <span class="sched-card-div" style="margin-left:auto; font-size:0.8rem; color:#888;">{{ match.division.name }}</span>
             </div>
         {% else %}
             <div class="sched-card sched-upcoming"
-                 data-search="{{ match.team1.name|lower }} {{ match.team2.name|lower }}">
+                 {% team_label match.team1 as n1 %}{% team_label match.team2 as n2 %}data-search="{{ n1|lower }} {{ n2|lower }}">
                 <span class="sched-dot dot-upcoming"></span>
                 <span class="sched-card-no">#{{ match.match_number }}</span>{% if match.court %}<span class="sched-card-court">{% trans "Court" %} {{ match.court }}</span>{% endif %}
-                <span class="sched-card-teams">{{ match.team1|team_html:tournament.pk }}{{ match.t1_seed }}{% if match.t1_status == 'playing' %} <span title="{% trans 'Match in progress' %}">🏸</span>{% elif match.t1_status == 'resting' %} <span class="status-badge-rest" style="font-size:0.72rem; color:#d97706; white-space:nowrap;">⏱ <span class="rest-timer" data-until="{{ match.t1_rest_until|unix_ts }}"></span></span>{% endif %} <span class="vs">vs</span> {{ match.team2|team_html:tournament.pk }}{{ match.t2_seed }}{% if match.t2_status == 'playing' %} <span title="{% trans 'Match in progress' %}">🏸</span>{% elif match.t2_status == 'resting' %} <span class="status-badge-rest" style="font-size:0.72rem; color:#d97706; white-space:nowrap;">⏱ <span class="rest-timer" data-until="{{ match.t2_rest_until|unix_ts }}"></span></span>{% endif %}</span>
+                <span class="sched-card-teams">{% team_link match.team1 %}{{ match.t1_seed }}{% if match.t1_status == 'playing' %} <span title="{% trans 'Match in progress' %}">🏸</span>{% elif match.t1_status == 'resting' %} <span class="status-badge-rest" style="font-size:0.72rem; color:#d97706; white-space:nowrap;">⏱ <span class="rest-timer" data-until="{{ match.t1_rest_until|unix_ts }}"></span></span>{% endif %} <span class="vs">vs</span> {% team_link match.team2 %}{{ match.t2_seed }}{% if match.t2_status == 'playing' %} <span title="{% trans 'Match in progress' %}">🏸</span>{% elif match.t2_status == 'resting' %} <span class="status-badge-rest" style="font-size:0.72rem; color:#d97706; white-space:nowrap;">⏱ <span class="rest-timer" data-until="{{ match.t2_rest_until|unix_ts }}"></span></span>{% endif %}</span>
                 <span class="sched-card-div" style="margin-left:auto; font-size:0.8rem; color:#888;">{{ match.division.name }}</span>
             </div>
         {% endif %}

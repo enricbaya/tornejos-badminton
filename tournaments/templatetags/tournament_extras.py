@@ -1,3 +1,5 @@
+import re
+
 from django import template
 
 register = template.Library()
@@ -95,16 +97,64 @@ def team_school(team):
 
 @register.filter
 def team_html(team, tournament_pk):
-    """Team name with each player linked to their public page, plus the school label."""
+    """Public name of the team with each player linked to their public page, plus the school label."""
+    return _team_links(team, tournament_pk, public=True)
+
+
+def _team_links(team, tournament_pk, public):
     if not team:
         return ''
     players = team.players
     if not players or not tournament_pk:
-        return format_html('{}{}', team.name, team_school(team))
+        return format_html('{}{}', team.public_name if public else team.name, team_school(team))
     links = format_html_join(
         mark_safe(' &amp; '), '<a class="player-link" href="{}">{}</a>',
-        ((reverse('public_player', args=[tournament_pk, p.pk]), p.name) for p in players))
+        ((reverse('public_player', args=[tournament_pk, p.pk]), p.public_name if public else p.name)
+         for p in players))
     return format_html('{}{}', links, team_school(team))
+
+
+# Templates shared by the club and the public: the view sets ``public_names`` in the context
+# of every page that can be seen without a user (or on a screen in the hall).
+
+@register.simple_tag(takes_context=True)
+def team_link(context, team):
+    """Linked team name: public name on public pages, full name on the club's pages."""
+    tournament = context.get('tournament')
+    return _team_links(team, tournament.pk if tournament else None, bool(context.get('public_names')))
+
+
+@register.simple_tag(takes_context=True)
+def team_label(context, team):
+    """Plain team name: public name on public pages, full name on the club's pages."""
+    if not team:
+        return ''
+    return team.public_name if context.get('public_names') else team.name
+
+
+_SOURCE_RE = re.compile(r'^(V-kamp #|Nr\.\d|Top\.\d|Loser )')
+
+
+@register.simple_tag(takes_context=True)
+def source_label(context, match):
+    """Who will play a match that is not complete yet ("Winner of #3 vs Pau Garcia").
+
+    Knockout labels keep the full name of the players already known: here it is replaced
+    by the name that corresponds to the page.
+    """
+    from django.utils.translation import gettext as _
+    text = match.bracket_label or ''
+    if ' vs ' not in text:
+        return bracket_label_i18n(text)
+    sides = []
+    for side, team in zip(text.split(' vs ', 1), (match.team1, match.team2)):
+        if team is not None:
+            sides.append(team_label(context, team))
+        elif context.get('public_names') and not _SOURCE_RE.match(side.strip()):
+            sides.append(_("to be decided"))  # a name nobody can match to a player: do not show it
+        else:
+            sides.append(bracket_label_i18n(side))
+    return ' vs '.join(sides)
 
 
 @register.filter

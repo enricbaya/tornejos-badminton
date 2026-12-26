@@ -43,7 +43,7 @@
   </table></div>
   {% else %}
   <ul class="league-pending">
-    {% for m in sec.league_matches %}<li>{{ m.bracket_label|bracket_label_i18n }}</li>{% endfor %}
+    {% for m in sec.league_matches %}<li>{% source_label m %}</li>{% endfor %}
   </ul>
   {% endif %}
   {% endif %}

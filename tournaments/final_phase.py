@@ -117,81 +117,112 @@ def _seeding_order(n_slots):
     return out
 
 
-def build_knockout(division, seeds, q, base_round, section='', third_place=False, phase='playoff'):
-    """Knockout for the first ``q`` seed tokens. Returns the created matches."""
-    from .models import Match
+def knockout_plan(seeds, q, base_round, third_place=False):
+    """Matches of a knockout for the first ``q`` seed tokens, as plain dicts (nothing is stored).
+
+    Keys: match_round, bracket_slot, is_third_place, bracket_label, bye.
+    """
     from .scheduler import _bracket_placeholder_label
 
-    created = []
+    plan = []
     if q < 2:
-        return created
+        return plan
+
+    def add(match_round, slot, label, bye=False, third=False):
+        plan.append({'match_round': match_round, 'bracket_slot': slot, 'bracket_label': label,
+                     'bye': bye, 'is_third_place': third})
+
     total_rounds = math.ceil(math.log2(q))
     size = 2 ** total_rounds
     order = _seeding_order(size)
     slots = [seeds[s - 1] if s <= q else None for s in order]
-    common = dict(division=division, team1=None, team2=None, phase=phase, final_section=section)
     for i in range(size // 2):
         a, b = slots[2 * i], slots[2 * i + 1]
         if a is None and b is None:
             continue
         if a is None or b is None:
-            created.append(Match.objects.create(
-                **common, winner=None, score='Bye', match_round=base_round, bracket_slot=i + 1,
-                bracket_label=f'{a or b} (fri)', status='completed', walkover=True))
+            add(base_round, i + 1, f'{a or b} (fri)', bye=True)
         else:
-            created.append(Match.objects.create(
-                **common, match_round=base_round, bracket_slot=i + 1,
-                bracket_label=f'{a} vs {b}', status='pending'))
+            add(base_round, i + 1, f'{a} vs {b}')
     for r_off in range(1, total_rounds):
         n_slots = size // (2 ** (r_off + 1))
         for s in range(1, n_slots + 1):
-            created.append(Match.objects.create(
-                **common, match_round=base_round + r_off, bracket_slot=s,
-                bracket_label=_bracket_placeholder_label(r_off + 1, total_rounds, n_slots, s),
-                status='pending'))
+            add(base_round + r_off, s, _bracket_placeholder_label(r_off + 1, total_rounds, n_slots, s))
     if third_place:
         final_round = base_round + total_rounds - 1
         if total_rounds >= 2:
-            created.append(Match.objects.create(
-                **common, match_round=final_round, bracket_slot=2, is_third_place=True,
-                bracket_label=THIRD_PLACE_LABEL, status='pending'))
+            add(final_round, 2, THIRD_PLACE_LABEL, third=True)
         elif len(seeds) >= 4:
-            created.append(Match.objects.create(
-                **common, match_round=final_round, bracket_slot=2, is_third_place=True,
-                bracket_label=f'{seeds[2]} vs {seeds[3]}', status='pending'))
-    return created
+            add(final_round, 2, f'{seeds[2]} vs {seeds[3]}', third=True)
+    return plan
 
 
-def build_league(division, seeds, base_round, section=''):
-    """Final round-robin between the qualifier tokens."""
-    from .models import Match
+def league_plan(seeds, base_round):
+    """Matches of a final round-robin between the qualifier tokens (see ``knockout_plan``)."""
     from .scheduler import _round_robin_rounds
-
-    created = []
-    for r, pairs in enumerate(_round_robin_rounds(list(seeds)), start=0):
-        for a, b in pairs:
-            created.append(Match.objects.create(
-                division=division, team1=None, team2=None, phase='playoff', final_section=section,
-                match_round=base_round + r, bracket_slot=None, bracket_label=f'{a} vs {b}', status='pending'))
-    return created
+    return [{'match_round': base_round + r, 'bracket_slot': None, 'bracket_label': f'{a} vs {b}',
+             'bye': False, 'is_third_place': False}
+            for r, pairs in enumerate(_round_robin_rounds(list(seeds))) for a, b in pairs]
 
 
-def build_final_phase(division, base_round, groups):
-    """Create the whole final phase of a 'playoff' division (after its group stage)."""
-    created = []
-    members_by_section = division_sections(division, [t for g in groups for t in g])
-    for code, _label, members in members_by_section:
+def final_phase_plan(division, base_round, teams):
+    """[(section code, [match dicts])] of the whole final phase of a 'playoff' division."""
+    out = []
+    for code, _label, members in division_sections(division, teams):
         q = qualifiers_for(division, code, len(members))
         if q < 2:
             continue
         extra = 2 if (division.third_place_match and q == 2 and len(members) >= 4) else 0
         seeds = seed_tokens(division, q + extra)
         if division.final_format == 'league':
-            created += build_league(division, seeds[:q], base_round, section=code)
+            out.append((code, league_plan(seeds[:q], base_round)))
         else:
-            created += build_knockout(division, seeds, q, base_round, section=code,
-                                      third_place=division.third_place_match)
+            out.append((code, knockout_plan(seeds, q, base_round, division.third_place_match)))
+    return out
+
+
+def build_final_phase(division, base_round, groups):
+    """Create the whole final phase of a 'playoff' division (after its group stage)."""
+    from .models import Match
+    created = []
+    for code, plan in final_phase_plan(division, base_round, [t for g in groups for t in g]):
+        for spec in plan:
+            state = {'score': 'Bye', 'status': 'completed', 'walkover': True} if spec['bye'] else {'status': 'pending'}
+            created.append(Match.objects.create(
+                division=division, team1=None, team2=None, phase='playoff', final_section=code,
+                match_round=spec['match_round'], bracket_slot=spec['bracket_slot'],
+                is_third_place=spec['is_third_place'], bracket_label=spec['bracket_label'], **state))
     return created
+
+
+def original_labels(division):
+    """({match pk: label it was created with}, [sections that could not be recognised]).
+
+    The label of a match is emptied once its players are known; this works it out again from
+    the format of the division. A section whose matches do not have the shape that the format
+    gives (for instance, because players were added after generating) is left out.
+    """
+    matches = list(division.matches.filter(phase='playoff').order_by('match_round', 'pk'))
+    if not matches:
+        return {}, []
+    base_round = min(m.match_round for m in matches)
+    teams = list(division.teams.select_related('player1', 'player2'))
+    plans = dict(final_phase_plan(division, base_round, teams))
+    labels, unknown = {}, []
+    for code in sorted({m.final_section for m in matches}):
+        own = [m for m in matches if m.final_section == code]
+        shape = lambda x: (x['match_round'], x['bracket_slot'] or 0, x['is_third_place'])
+        plan = sorted(plans.get(code, []), key=shape)
+        own.sort(key=lambda m: (m.match_round, m.bracket_slot or 0, m.is_third_place, m.pk))
+        same = [shape(x) for x in plan] == [(m.match_round, m.bracket_slot or 0, m.is_third_place) for m in own]
+        # A structural bye never has a rival, and an unplayed match without players is not a bye.
+        same = same and all(m.score == 'Bye' if x['bye'] else (m.score != 'Bye' or m.team1_id)
+                            for x, m in zip(plan, own))
+        if not same:
+            unknown.append(code)
+            continue
+        labels.update({m.pk: x['bracket_label'] for x, m in zip(plan, own)})
+    return labels, unknown
 
 
 # ---------------------------------------------------------------------------

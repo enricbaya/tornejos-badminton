@@ -58,13 +58,15 @@ from players.models import Player, Team  # noqa: E402
 
 from .format_suggestion import suggest_formats  # noqa: E402
 from .models import Division  # noqa: E402
+from .attendance import update  # noqa: E402
 from .scheduler import generate_schedule  # noqa: E402
+from .tests import check_in_everybody  # noqa: E402
 
 
 def _singles(n, owner):
     teams = []
     for i in range(n):
-        p = Player.objects.create(name=f"Jugador {i:02d}", owner=owner, has_arrived=True)
+        p = Player.objects.create(name=f"Jugador {i:02d}", owner=owner)
         teams.append(Team.objects.create(player1=p))
     return teams
 
@@ -236,6 +238,7 @@ class CourtRefereeTest(TestCase):
                                      start_time=datetime.time(9, 0), court_count=4, buffer_minutes=0)
         self.d = Division.objects.create(tournament=self.t, name="Aleví", discipline='single', tournament_type='group')
         self.d.teams.set(_singles(4, self.user))
+        check_in_everybody(self.t)
         generate_schedule(self.d)
         from .schedule_planner import generate_time_schedule
         generate_time_schedule(self.t)
@@ -294,7 +297,7 @@ class CourtRefereeTest(TestCase):
 
     def test_check_in_from_court(self):
         m = self._first()
-        Player.objects.filter(pk=m.team1.player1_id).update(has_arrived=False)
+        update(self.t, m.team1.player1, arrived=False)
         self.c.post(reverse('court_start', args=[self.t.pk, 2, self.sig, m.pk]))
         m.refresh_from_db()
         self.assertEqual(m.status, 'pending')

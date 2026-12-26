@@ -21,7 +21,7 @@ class PlayerForm(forms.ModelForm):
 
     class Meta:
         model = Player
-        fields = ['name', 'age', 'gender', 'division', 'school']
+        fields = ['name', 'display_name', 'age', 'gender', 'division', 'school']
         widgets = {'school': forms.TextInput(attrs={'list': 'school-options', 'autocomplete': 'off'})}
 
     def __init__(self, *args, owner=None, **kwargs):

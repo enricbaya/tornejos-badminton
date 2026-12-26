@@ -13,6 +13,7 @@ from django.utils import timezone, translation
 
 from players.models import DivisionCategory, Player, Team
 
+from .attendance import states
 from .court_access import court_path, ensure_key
 from .models import Division, Match, MedalOverride, Registration, Tournament, TournamentDay
 from .scheduler import generate_schedule
@@ -21,9 +22,8 @@ from .tests import make_user
 LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'club2-tests'}}
 
 
-def _player(owner, name, gender='M', group='', school='', arrived=True):
-    return Player.objects.create(owner=owner, name=name, gender=gender, division=group, school=school,
-                                 has_arrived=arrived)
+def _player(owner, name, gender='M', group='', school=''):
+    return Player.objects.create(owner=owner, name=name, gender=gender, division=group, school=school)
 
 
 def _single(p):
@@ -213,9 +213,9 @@ class LastMinuteTest(BaseTournament):
             Match.objects.filter(division=self.d, team2__player1=self.ps[0])
         self.assertTrue(all(m.status == 'completed' and m.walkover for m in anna_matches))
         self.assertTrue(all(m.winner.player1 != self.ps[0] for m in anna_matches))
-        self.assertTrue(Player.objects.get(pk=self.ps[0].pk).withdrawn)
+        self.assertEqual(states(self.t)[1], {self.ps[0].pk})
         self.c.post(reverse('tournament_player_reinstate', args=[self.t.pk, self.ps[0].pk]))
-        self.assertFalse(Player.objects.get(pk=self.ps[0].pk).withdrawn)
+        self.assertEqual(states(self.t)[1], set())
 
     def test_court_referee_walkover(self):
         self.t.court_access_enabled = True
@@ -250,7 +250,7 @@ class LastMinuteTest(BaseTournament):
 class ReceptionCallsDelayTest(BaseTournament):
     def setUp(self):
         super().setUp()
-        self.ps = [_player(self.user, n, arrived=False) for n in ('Anna', 'Bru', 'Carla', 'Dani')]
+        self.ps = [_player(self.user, n) for n in ('Anna', 'Bru', 'Carla', 'Dani')]
         self.d = Division.objects.create(tournament=self.t, name='Aleví', discipline='single', tournament_type='group')
         self.d.teams.set([_single(p) for p in self.ps])
         generate_schedule(self.d)

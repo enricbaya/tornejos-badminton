@@ -67,6 +67,7 @@
             </div>
             {% endif %}
 
+            {% include 'tournaments/partials/_correction_warning.html' %}
             {# Hidden score field – assembled by JS before submit #}
             {{ form.score.as_hidden }}
             {% if form.score.errors %}

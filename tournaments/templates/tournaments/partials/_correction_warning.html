@@ -1,0 +1,16 @@
+{% load i18n %}
+{% if affected %}
+<div class="correction-warning" style="background:#fffbeb; border-left:4px solid #d97706; padding:0.75rem 1rem; border-radius:4px; margin-bottom:1.25rem; color:#78350f; font-size:0.9rem;">
+  <strong>⚠ {% trans "Nothing has been saved yet." %}</strong>
+  {% trans "With this correction somebody else goes through, but these matches have already started:" %}
+  <ul style="margin:0.5rem 0; padding-left:1.2rem;">
+    {% for m in affected %}
+    <li><strong>#{{ m.number }}</strong>{% if m.stage %} · {{ m.stage }}{% endif %} · {{ m.team1 }} vs {{ m.team2 }} · {% if m.in_progress %}{% trans "In progress" %}{% else %}{{ m.score }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <label style="display:flex; gap:0.5rem; align-items:flex-start; font-weight:700; margin:0;">
+    <input type="checkbox" name="confirm_replay" value="{% for m in affected %}{{ m.pk }}{% if not forloop.last %},{% endif %}{% endfor %}" required style="width:auto; margin-top:0.2rem;">
+    <span>{% trans "Correct it, delete the results of these matches and play them again" %}</span>
+  </label>
+</div>
+{% endif %}

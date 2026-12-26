@@ -476,6 +476,28 @@ class Match(models.Model):
         return f"R{self.match_round}: {t1} vs {t2} ({self.division.name})"
 
 
+class Attendance(models.Model):
+    """Check-in and withdrawal of a player in one tournament (without a row: not arrived)."""
+    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name='attendances',
+                                   verbose_name=_("Tournament"))
+    player = models.ForeignKey('players.Player', on_delete=models.CASCADE, related_name='attendances',
+                               verbose_name=_("Player"))
+    arrived = models.BooleanField(
+        default=False, verbose_name=_("Arrived"),
+        help_text=_("Whether the player has checked in at the judge table."))
+    withdrawn = models.BooleanField(
+        default=False, verbose_name=_("Withdrawn"),
+        help_text=_("The player has left the tournament: their pending matches are lost by walk-over."))
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['tournament', 'player'], name='unique_attendance')]
+        verbose_name = _("Attendance")
+        verbose_name_plural = _("Attendances")
+
+    def __str__(self):
+        return f"{self.player.name} ({self.tournament.name})"
+
+
 class DivisionSeed(models.Model):
     """Record the optional seed number of a team within a division."""
     division = models.ForeignKey(Division, on_delete=models.CASCADE, related_name='seeds', verbose_name=_("Division"))

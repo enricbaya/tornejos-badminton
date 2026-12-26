@@ -6,6 +6,7 @@ from players.models import Player, Team
 from .models import Tournament, Division, Match, DivisionSeed, TournamentDay
 from .forms import MatchResultForm, _parse_score as _form_parse_score, _validate_set
 from .scheduler import generate_round_robin, generate_bracket, generate_schedule, advance_bracket, get_bracket_data
+from .attendance import update
 from .standings import compute_standings, compute_group_standings, _parse_score, STANDINGS_CONFIG
 
 User = get_user_model()
@@ -19,7 +20,13 @@ def make_user(username='testclub', password='testpass123'):
 
 
 def make_player(name="Alice", division="A", owner=None):
-    return Player.objects.create(name=name, age=20, division=division, owner=owner, has_arrived=True)
+    return Player.objects.create(name=name, age=20, division=division, owner=owner)
+
+
+def check_in_everybody(tournament):
+    """Every player of the club has arrived at the tournament."""
+    from .attendance import check_in
+    check_in(tournament, Player.objects.all())
 
 
 def make_team(name=None, r1=1, r2=2):
@@ -1800,6 +1807,7 @@ class MatchStartTest(TestCase):
         self.match = Match.objects.create(
             division=self.division, team1=self.t1, team2=self.t2, match_number=1
         )
+        check_in_everybody(self.tournament)
 
     def test_match_start_sets_in_progress(self):
         response = self.client.post(reverse('match_start', args=[self.match.pk]), {'court': '1'})
@@ -1858,8 +1866,7 @@ class MatchStartTest(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_match_start_blocked_when_doubles_player_not_arrived(self):
-        self.t2.player2.has_arrived = False
-        self.t2.player2.save()
+        update(self.division.tournament, self.t2.player2, arrived=False)
         response = self.client.post(reverse('match_start', args=[self.match.pk]), {'court': '1'})
         self.assertRedirects(response, reverse('tournament_detail', args=[self.tournament.pk]))
         self.match.refresh_from_db()
@@ -1987,6 +1994,7 @@ class PlayerStatusFunctionTest(TestCase):
         self.t1 = make_team(r1=1, r2=2)
         self.t2 = make_team(r1=3, r2=4)
         self.division.teams.add(self.t1, self.t2)
+        check_in_everybody(self.tournament)
 
     def test_set_player_rest_sets_rest_until(self):
         from tournaments.player_status import set_player_rest
@@ -2038,8 +2046,7 @@ class PlayerStatusFunctionTest(TestCase):
 
     def test_check_match_startable_blocked_when_player_not_arrived(self):
         from tournaments.player_status import check_match_startable
-        self.t1.player1.has_arrived = False
-        self.t1.player1.save()
+        update(self.division.tournament, self.t1.player1, arrived=False)
         match = Match.objects.create(
             division=self.division, team1=self.t1, team2=self.t2,
         )
@@ -2049,16 +2056,14 @@ class PlayerStatusFunctionTest(TestCase):
     def test_check_match_startable_doubles_blocked_until_all_four_arrived(self):
         from tournaments.player_status import check_match_startable
         # Only one of the four players hasn't checked in yet
-        self.t2.player2.has_arrived = False
-        self.t2.player2.save()
+        update(self.division.tournament, self.t2.player2, arrived=False)
         match = Match.objects.create(
             division=self.division, team1=self.t1, team2=self.t2,
         )
         errors = check_match_startable(match)
         self.assertTrue(any('has not arrived' in e for e in errors))
         # Once everyone has arrived, no more errors
-        self.t2.player2.has_arrived = True
-        self.t2.player2.save()
+        update(self.division.tournament, self.t2.player2, arrived=True)
         self.assertEqual(check_match_startable(match), [])
 
     def test_team_status_playing(self):

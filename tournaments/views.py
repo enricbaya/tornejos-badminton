@@ -8,6 +8,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
@@ -15,14 +16,16 @@ from .models import Tournament, Division, Match, DivisionSeed, TournamentDay
 from .forms import MatchResultForm, DivisionForm, TournamentForm, TournamentDayFormSet, get_participants_form, WalkoverForm
 from .standings import compute_standings, compute_group_standings
 from players.models import Team
-from .scheduler import generate_schedule, advance_bracket, fill_playoff_bracket_from_group, get_bracket_data, regenerate_playoff_with_groups, _seeding_order, _bracket_placeholder_label
+from .scheduler import generate_schedule, advance_bracket, fill_playoff_bracket_from_group, get_bracket_data, regenerate_playoff_with_groups, tree_label
 from .schedule_planner import generate_time_schedule
 from .format_suggestion import suggest_formats
 from .player_status import (
     get_busy_info, apply_status_to_matches, set_player_rest,
     check_match_startable, player_status as _player_status, team_status as _team_status,
 )
+from .attendance import check_in, match_players, states
 from .signals import invalidate_public_cache
+from .corrections import NeedsConfirmation, confirmed_matches, correct_result, tell
 
 
 # ---------------------------------------------------------------------------
@@ -230,6 +233,7 @@ def tournament_export_data(tournament):
             {
                 "_id": p.pk,
                 "name": p.name,
+                "display_name": p.display_name,
                 "age": p.age,
                 "division": p.division,
                 "gender": p.gender,
@@ -309,6 +313,10 @@ def tournament_export_data(tournament):
                 "seed_number": s.seed_number,
             }
             for s in seeds
+        ],
+        "attendances": [
+            {"player_id": a.player_id, "arrived": a.arrived, "withdrawn": a.withdrawn}
+            for a in tournament.attendances.filter(player__in=player_ids)
         ],
     }
     return data
@@ -419,11 +427,15 @@ def _do_tournament_import(request, data):
             name=pd['name'],
             gender=pd['gender'],
             division=pd['division'],
-            defaults={'age': pd.get('age', 0), 'school': pd.get('school', '') or ''},
+            defaults={'age': pd.get('age', 0), 'school': pd.get('school', '') or '',
+                      'display_name': pd.get('display_name', '') or ''},
         )
         if pd.get('school') and not player.school:
             player.school = pd['school']
             player.save(update_fields=['school'])
+        if pd.get('display_name') and not player.display_name:
+            player.display_name = pd['display_name']
+            player.save(update_fields=['display_name'])
         player_map[pd['_id']] = player
 
     # Teams: dedup by (player1, player2)
@@ -511,6 +523,13 @@ def _do_tournament_import(request, data):
             final_section=md.get('final_section', '') or '',
             is_third_place=md.get('is_third_place', False),
         )
+
+    # Check-in and withdrawals
+    from .attendance import update as update_attendance
+    for ad in data.get('attendances', []):
+        if ad.get('player_id') in player_map:
+            update_attendance(tournament, player_map[ad['player_id']],
+                              arrived=bool(ad.get('arrived')), withdrawn=bool(ad.get('withdrawn')))
 
     # Seeds
     for sd in data.get('seeds', []):
@@ -1031,6 +1050,13 @@ def division_generate_schedule(request, pk):
         if division.tournament.schedule_locked:
             messages.error(request, _("The schedule is locked and cannot be changed."))
             return redirect('tournament_detail', pk=division.tournament.pk)
+        if _division_has_results(division):
+            # Generating again would delete (or duplicate) matches already played.
+            messages.error(request, _("\"%(name)s\" already has matches played or in progress, so its programme has not "
+                                      "been generated again: the results would be lost. To start the whole tournament "
+                                      "from scratch, use \"Reset match programme\" in the Maintenance tab.")
+                           % {'name': division.name})
+            return redirect('tournament_detail', pk=division.tournament.pk)
         matches = generate_schedule(division)
         if matches:
             # Assign sequential match numbers to ALL matches immediately
@@ -1047,21 +1073,11 @@ def division_generate_schedule(request, pk):
             if division.tournament_type == 'tree':
                 slot_to_num = {
                     (m.match_round, m.bracket_slot): m.match_number
-                    for m in matches if m.bracket_slot is not None
+                    for m in matches if m.bracket_slot is not None and not m.is_third_place
                 }
                 for match in matches:
                     if match.bracket_label is not None:
-                        r = match.match_round
-                        s = match.bracket_slot
-                        t1_label = (
-                            match.team1.name if match.team1
-                            else f"V-kamp #{slot_to_num.get((r-1, 2*s-1), '?')}"
-                        )
-                        t2_label = (
-                            match.team2.name if match.team2
-                            else f"V-kamp #{slot_to_num.get((r-1, 2*s), '?')}"
-                        )
-                        match.bracket_label = f"{t1_label} vs {t2_label}"
+                        match.bracket_label = tree_label(match, slot_to_num)
                         match.save(update_fields=['bracket_label'])
 
         group_count = sum(1 for m in matches if getattr(m, 'phase', 'group') == 'group')
@@ -1101,18 +1117,38 @@ def match_record_result(request, pk):
     match = get_object_or_404(Match, pk=pk, division__tournament__owner=request.user)
     next_url = request.GET.get('next') or request.POST.get('next') or ''
     popup_mode = request.GET.get('popup') == '1' or request.POST.get('popup') == '1'
+    if not (match.team1_id and match.team2_id):
+        return _players_unknown(request, match, next_url)
+    correcting, old_score = match.status == 'completed', match.score
+    affected = []
     if request.method == 'POST':
         form = MatchResultForm(request.POST, instance=match)
-        if form.is_valid():
-            m = form.save(commit=False)
-            m.status = form.cleaned_data['status']
-            m.save()
-            match.refresh_from_db()
-            if match.status == 'completed':
+        saved = False
+        if form.is_valid() and not form.cleaned_data.get('status'):
+            form.add_error(None, _("Enter the score of the sets and the winner."))
+        elif form.is_valid():
+            def store():
+                m = form.save(commit=False)
+                m.status = form.cleaned_data['status']
+                if m.score != old_score:
+                    m.walkover = False  # a real score replaces a walk-over
+                m.save()
+
+            try:
+                if correcting:
+                    tell(request, correct_result(match, store, confirmed_matches(request)))
+                else:
+                    store()
+                    match.refresh_from_db()
+                    advance_bracket(match)
+                    if match.division.tournament_type == 'playoff' and match.phase == 'group':
+                        fill_playoff_bracket_from_group(match.division, match.group_number)
+                saved = True
+            except NeedsConfirmation as exc:
+                affected = exc.matches
+        if saved:
+            if not correcting:  # they played it a while ago: a correction must not make them rest again
                 set_player_rest(match)
-            advance_bracket(match)
-            if match.division.tournament_type == 'playoff' and match.phase == 'group':
-                fill_playoff_bracket_from_group(match.division, match.group_number)
             from .live_ops import apply_withdrawals
             apply_withdrawals(match.division.tournament)
             messages.success(request, _("Result saved."))
@@ -1128,7 +1164,14 @@ def match_record_result(request, pk):
         'match': match,
         'next_url': next_url,
         'popup_mode': popup_mode,
+        'affected': affected,
     })
+
+
+def _players_unknown(request, match, next_url):
+    """The match has no players yet (for instance, an earlier result has just been corrected)."""
+    messages.error(request, _("The players of this match are not known yet."))
+    return redirect(next_url or reverse('tournament_detail', args=[match.division.tournament_id]))
 
 
 def _walkover_score(match):
@@ -1161,11 +1204,7 @@ def match_start(request, pk):
     if request.method == 'POST' and match.status == 'pending':
         if request.POST.get('mark_arrived') == '1':
             # Started from the loudspeaker panel after calling the players: they are here.
-            for team in (match.team1, match.team2):
-                for p in (team.players if team else []):
-                    if not p.has_arrived:
-                        p.has_arrived = True
-                        p.save(update_fields=['has_arrived'])
+            check_in(match.division.tournament, match_players(match))
         force_rest = request.POST.get('force_rest') == '1'
         errors = check_match_startable(match, ignore_rest=force_rest)
         # Only the rest is missing: the table may decide to start anyway.
@@ -1243,11 +1282,24 @@ def match_walkover(request, pk):
     """
     match = get_object_or_404(Match, pk=pk, division__tournament__owner=request.user)
     next_url = request.GET.get('next') or request.POST.get('next') or ''
+    if not (match.team1_id and match.team2_id):
+        return _players_unknown(request, match, next_url)
+    affected = []
     if request.method == 'POST':
         form = WalkoverForm(request.POST, match=match)
+        saved = False
         if form.is_valid():
-            from .live_ops import apply_withdrawals, record_walkover
-            record_walkover(match, form.cleaned_data['winner'])
+            from .live_ops import apply_withdrawals, record_walkover, store_walkover
+            winner = form.cleaned_data['winner']
+            try:
+                if match.status == 'completed':
+                    tell(request, correct_result(match, lambda: store_walkover(match, winner), confirmed_matches(request)))
+                else:
+                    record_walkover(match, winner)
+                saved = True
+            except NeedsConfirmation as exc:
+                affected = exc.matches
+        if saved:
             apply_withdrawals(match.division.tournament)
             messages.success(request, _("Walk-over recorded – %(winner)s wins.") % {'winner': match.winner})
             if next_url:
@@ -1255,7 +1307,8 @@ def match_walkover(request, pk):
             return redirect('tournament_detail', pk=match.division.tournament.pk)
     else:
         form = WalkoverForm(match=match)
-    return render(request, 'tournaments/match_walkover_form.html', {'form': form, 'match': match, 'next_url': next_url})
+    return render(request, 'tournaments/match_walkover_form.html', {'form': form, 'match': match, 'next_url': next_url,
+                                                                        'affected': affected})
 
 
 @login_required
@@ -1822,6 +1875,7 @@ def tournament_bigscreen(request, pk):
         'matches': matches,
         'courts': courts,
         'delay': delay,
+        'public_names': True,  # everybody in the hall can read it
     })
 
 
@@ -1962,6 +2016,7 @@ def tournament_run(request, pk):
         'day_anchor_pks': day_anchor_pks,
         'playing_pks': playing_pks,
         'resting': resting,
+        'arrived_pks': states(tournament)[0],
     })
 
 
@@ -2402,87 +2457,30 @@ def tournament_renumber_matches(request, pk):
 def tournament_rebuild_playoff_labels(request, pk):
     """
     POST: Rebuild bracket_label for all pending playoff-type matches whose labels
-    have been corrupted (e.g. replaced with 'V-kamp #?'). Safe to run at any time;
-    only touches matches where team1 IS NULL (i.e. participants are still unknown).
+    have been corrupted (e.g. replaced with 'V-kamp #?'), following the real format of each
+    final phase. Safe to run at any time: matches that already have a player are not touched.
     """
-    import math
+    from .final_phase import fill_final_phase, original_labels
     tournament = get_object_or_404(Tournament, pk=pk, owner=request.user)
-    updated = 0
+    updated, skipped = 0, []
 
     for division in tournament.divisions.filter(tournament_type='playoff'):
-        advance_count = max(1, division.advance_count)
-        group_count = division.group_count
-        total_advancing = group_count * advance_count
-        if total_advancing < 2:
-            continue
-        total_rounds = math.ceil(math.log2(total_advancing))
-        bracket_size = 2 ** total_rounds
-
-        seed_order = _seeding_order(bracket_size)
-        advancing_seeds = [
-            f'Nr.{pos} gr.{g}'
-            for pos in range(1, advance_count + 1)
-            for g in range(1, group_count + 1)
-        ]
-        slots = [
-            advancing_seeds[s - 1] if s <= total_advancing else None
-            for s in seed_order
-        ]
-
-        # Determine first bracket round
-        bracket_base_round = (
-            Match.objects
-            .filter(division=division, phase='playoff')
-            .order_by('match_round')
-            .values_list('match_round', flat=True)
-            .first()
-        )
-        if bracket_base_round is None:
-            continue
-
-        # Round 1: group-position labels
-        n_r1_slots = bracket_size // 2
-        for i in range(n_r1_slots):
-            slot_num = i + 1
-            t1_label = slots[i * 2]
-            t2_label = slots[i * 2 + 1]
-            match = Match.objects.filter(
-                division=division, phase='playoff',
-                match_round=bracket_base_round,
-                bracket_slot=slot_num, team1=None,
-            ).first()
-            if not match:
-                continue
-            if t1_label and t2_label:
-                new_label = f'{t1_label} vs {t2_label}'
-            elif t1_label:
-                new_label = f'{t1_label} (fri)'
-            elif t2_label:
-                new_label = f'{t2_label} (fri)'
-            else:
-                continue
-            if match.bracket_label != new_label:
-                match.bracket_label = new_label
+        labels, unknown = original_labels(division)
+        if unknown:
+            skipped.append(division.name)
+        changed = 0
+        for match in division.matches.filter(pk__in=labels, team1__isnull=True, team2__isnull=True):
+            if match.bracket_label != labels[match.pk]:
+                match.bracket_label = labels[match.pk]
                 match.save(update_fields=['bracket_label'])
-                updated += 1
+                changed += 1
+        if changed:
+            fill_final_phase(division)  # the groups may have finished while the labels were broken
+        updated += changed
 
-        # Round 2+: round-name labels (Semifinale, Finale, etc.)
-        for r_offset in range(1, total_rounds):
-            r = bracket_base_round + r_offset
-            n_slots = bracket_size // (2 ** (r_offset + 1))
-            for s in range(1, n_slots + 1):
-                match = Match.objects.filter(
-                    division=division, phase='playoff',
-                    match_round=r, bracket_slot=s, team1=None,
-                ).first()
-                if not match:
-                    continue
-                new_label = _bracket_placeholder_label(r_offset + 1, total_rounds, n_slots, s)
-                if match.bracket_label != new_label:
-                    match.bracket_label = new_label
-                    match.save(update_fields=['bracket_label'])
-                    updated += 1
-
+    if skipped:
+        messages.warning(request, _("The labels of %(names)s were not changed: its final phase does not match the "
+                                    "current format and players.") % {'names': ', '.join(skipped)})
     messages.success(request, _("Bracket labels rebuilt (%(n)s matches updated).") % {'n': updated})
     return redirect('tournament_detail', pk=pk)
 
@@ -2531,25 +2529,14 @@ def tournament_renumber_by_schedule(request, pk):
         m.division_id for m in ordered
         if m.division.tournament_type == 'tree'
     }
-    slot_to_num = {
-        (m.division_id, m.match_round, m.bracket_slot): m.match_number
-        for m in ordered
-        if m.bracket_slot is not None and m.division_id in tree_division_ids
-    }
+    numbers = {}  # division -> {(round, slot): match number}
+    for m in ordered:
+        if m.bracket_slot is not None and not m.is_third_place and m.division_id in tree_division_ids:
+            numbers.setdefault(m.division_id, {})[(m.match_round, m.bracket_slot)] = m.match_number
     label_updates = []
     for match in ordered:
         if match.bracket_label is not None and match.division_id in tree_division_ids:
-            r = match.match_round
-            s = match.bracket_slot
-            t1_label = (
-                match.team1.name if match.team1
-                else f"V-kamp #{slot_to_num.get((match.division_id, r - 1, 2 * s - 1), '?')}"
-            )
-            t2_label = (
-                match.team2.name if match.team2
-                else f"V-kamp #{slot_to_num.get((match.division_id, r - 1, 2 * s), '?')}"
-            )
-            new_label = f"{t1_label} vs {t2_label}"
+            new_label = tree_label(match, numbers.get(match.division_id, {}))
             if new_label != match.bracket_label:
                 match.bracket_label = new_label
                 label_updates.append(match)

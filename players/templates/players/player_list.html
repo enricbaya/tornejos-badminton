@@ -132,6 +132,7 @@
             </td>
             <td>
                 <strong>{{ player.name }}</strong>
+                {% if player.public_name != player.name %}<small style="display:block; color:#94a3b8;" title="{% trans 'Public name' %}">👁 {{ player.public_name }}</small>{% endif %}
                 {% if player.play_status == 'playing' %}
                 <span title="{% trans 'Playing' %}" style="margin-left:0.3rem;">🏸</span>
                 {% elif player.play_status == 'resting' %}

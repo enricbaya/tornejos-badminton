@@ -128,6 +128,20 @@ def _bracket_placeholder_label(round_num, total_rounds, n_slots, slot_num):
     return name if n_slots == 1 else f'{name} {slot_num}'
 
 
+def tree_label(match, numbers):
+    """Label of a knockout match with an unknown player ("Winner of match 3" as "V-kamp #3").
+
+    ``numbers``: {(round, slot): match number} of the bracket.
+    """
+    from .final_phase import THIRD_PLACE_LABEL
+    if match.is_third_place:
+        return THIRD_PLACE_LABEL
+    r, s = match.match_round - 1, 2 * match.bracket_slot
+    sides = [team.name if team else f"V-kamp #{numbers.get((r, slot)) or '?'}"
+             for team, slot in ((match.team1, s - 1), (match.team2, s))]
+    return ' vs '.join(sides)
+
+
 def generate_bracket(division):
     """
     Pre-create the ENTIRE single-elimination bracket structure:

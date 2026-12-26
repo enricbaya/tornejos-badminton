@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from players.models import Player
 
+from .attendance import annotate, states, update
 from .models import Match, Tournament
 
 
@@ -32,7 +33,7 @@ def _safe_next(request, default):
 def tournament_reception(request, pk):
     """Check-in desk: every entered player, search, present/absent counters, withdraw."""
     tournament = get_object_or_404(Tournament, pk=pk, owner=request.user)
-    players = _participants(tournament)
+    players = annotate(tournament, _participants(tournament))
     pks = {p.pk for p in players}
     # Categories and next match per player
     cats, next_match = {}, {}
@@ -67,6 +68,19 @@ def tournament_reception(request, pk):
 
 @login_required
 @require_POST
+def tournament_player_arrived(request, pk, player_pk):
+    """AJAX: check the player in, or undo it (reception and tournament-run pages)."""
+    tournament = get_object_or_404(Tournament, pk=pk, owner=request.user)
+    player = get_object_or_404(Player, pk=player_pk, owner=request.user)
+    arrived = player.pk not in states(tournament)[0]
+    update(tournament, player, arrived=arrived)
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return JsonResponse({'ok': True, 'has_arrived': arrived})
+    return redirect(_safe_next(request, f'/tournaments/{tournament.pk}/reception/'))
+
+
+@login_required
+@require_POST
 def tournament_player_withdraw(request, pk, player_pk):
     """The player leaves the tournament: every pending match is lost by walk-over."""
     from .live_ops import withdraw_player
@@ -85,7 +99,7 @@ def tournament_player_reinstate(request, pk, player_pk):
     from .live_ops import reinstate_player
     tournament = get_object_or_404(Tournament, pk=pk, owner=request.user)
     player = get_object_or_404(Player, pk=player_pk, owner=request.user)
-    reinstate_player(player)
+    reinstate_player(player, tournament)
     messages.success(request, _("%(name)s is back in the tournament. Walk-overs already given are kept.")
                      % {'name': player.name})
     return redirect(_safe_next(request, f'/tournaments/{tournament.pk}/reception/'))

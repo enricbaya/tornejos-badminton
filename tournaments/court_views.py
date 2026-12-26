@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 
+from .attendance import check_in
 from .court_access import court_count, signature_is_valid
 from .forms import MatchResultForm, _parse_score
 from .models import Match, Tournament
@@ -76,13 +77,13 @@ def court_panel(request, tournament_pk, court, sig):
     plan_entry = None
     if not active:
         from .live_info import court_plan
-        plan_entry = next((e for e in court_plan(tournament) if e['court'] == court), None)
+        plan_entry = next((e for e in court_plan(tournament, public=True) if e['court'] == court), None)
         proposal = plan_entry['proposal'] if plan_entry else None
         playing_pks, resting = get_busy_info()
         for m in _upcoming(tournament, playing_pks, resting):
             if proposal is not None and m.pk == proposal.pk:
                 continue
-            m.blockers = check_match_startable(m)
+            m.blockers = check_match_startable(m, public=True)
             # Only "not arrived yet" blockers can be solved by the referee on court.
             m.only_arrival = bool(m.blockers) and _only_arrival_blockers(m)
             m.is_suggested = False
@@ -90,7 +91,7 @@ def court_panel(request, tournament_pk, court, sig):
             if len(choices) >= CHOICES_SHOWN - 1:
                 break
         if proposal is not None:
-            proposal.blockers = check_match_startable(proposal)
+            proposal.blockers = check_match_startable(proposal, public=True)
             proposal.only_arrival = bool(proposal.blockers) and _only_arrival_blockers(proposal)
             proposal.is_suggested = True
             proposal.is_advanced = plan_entry['advanced']
@@ -98,6 +99,7 @@ def court_panel(request, tournament_pk, court, sig):
     points = 15 if tournament.scoring_model == 'best_of_5_15' else 21
     return render(request, 'tournaments/court_panel.html', {
         'tournament': tournament,
+        'public_names': True,
         'court': court,
         'sig': sig,
         'active': active,
@@ -126,11 +128,8 @@ def court_start(request, tournament_pk, court, sig, match_pk):
         else:
             if request.POST.get('mark_arrived') == '1':
                 # The referee sees the players on court: check them in.
-                for p in _match_players(match):
-                    if not p.has_arrived:
-                        p.has_arrived = True
-                        p.save(update_fields=['has_arrived'])
-            errors = check_match_startable(match)
+                check_in(tournament, _match_players(match))
+            errors = check_match_startable(match, public=True)
             if errors:
                 messages.error(request, _("Cannot start match: ") + ' · '.join(errors))
             else:
@@ -219,13 +218,10 @@ def court_walkover(request, tournament_pk, court, sig, match_pk):
         if not winner or not match.team1_id or not match.team2_id:
             messages.error(request, _("Choose the player who showed up."))
             return _panel_redirect(tournament, court, sig)
-        for p in winner.players:
-            if not p.has_arrived:
-                p.has_arrived = True
-                p.save(update_fields=['has_arrived'])
+        check_in(tournament, winner.players)
         record_walkover(match, winner, court=court)
     apply_withdrawals(tournament)
-    messages.success(request, _("Walk-over recorded – %(winner)s wins.") % {'winner': winner.name})
+    messages.success(request, _("Walk-over recorded – %(winner)s wins.") % {'winner': winner.public_name})
     return _panel_redirect(tournament, court, sig)
 
 

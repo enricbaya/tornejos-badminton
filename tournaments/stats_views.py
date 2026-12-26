@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from . import stats
+from .attendance import check_in
 from .models import Division, Match, Tournament, TournamentDay
 
 
@@ -113,8 +114,9 @@ def create_demo_tournament(owner):
     for d, key in zip(divisions, ('benjami', 'alevi')):
         teams = []
         for i, (name, gender, school) in enumerate(DEMO_PLAYERS[key]):
-            p = Player.objects.create(owner=owner, name=name, gender=gender, school=school,
-                                      has_arrived=i % 3 != 2)  # some have not arrived: to practise reception
+            p = Player.objects.create(owner=owner, name=name, gender=gender, school=school)
+            if i % 3 != 2:  # some have not arrived: to practise reception
+                check_in(t, [p])
             teams.append(Team.objects.create(player1=p))
         d.teams.set(teams)
     number = 0

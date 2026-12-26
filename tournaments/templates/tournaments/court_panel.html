@@ -72,17 +72,17 @@
       {% if active.started_at %}<span>· <span class="timer" data-start="{{ active.started_at|date:'U' }}"></span></span>{% endif %}
     </div>
     {% if active|podium %}<div style="margin-bottom:0.3rem;">{{ active|podium_badge:'big' }}</div>{% endif %}
-    <div class="c-players">{{ active.team1.name }}{{ active.team1|team_school }} <span class="vs">vs</span> {{ active.team2.name }}{{ active.team2|team_school }}</div>
+    <div class="c-players">{{ active.team1.public_name }}{{ active.team1|team_school }} <span class="vs">vs</span> {{ active.team2.public_name }}{{ active.team2|team_school }}</div>
 
     <form method="post" action="{% url 'court_result' tournament.pk court sig active.pk %}" id="score-form">
       {% csrf_token %}
       <div class="score-grid">
         <div></div><div class="h">{% trans "Set 1" %}</div><div class="h">{% trans "Set 2" %}</div><div class="h">{% trans "Set 3" %}</div>
-        <div class="pname">{{ active.team1.name }}</div>
+        <div class="pname">{{ active.team1.public_name }}</div>
         <input name="s1a" inputmode="numeric" pattern="[0-9]*" min="0" max="{{ max_points }}" value="{{ draft.s1a }}" data-set="1" data-side="a" autocomplete="off">
         <input name="s2a" inputmode="numeric" pattern="[0-9]*" min="0" max="{{ max_points }}" value="{{ draft.s2a }}" data-set="2" data-side="a" autocomplete="off">
         <input name="s3a" inputmode="numeric" pattern="[0-9]*" min="0" max="{{ max_points }}" value="{{ draft.s3a }}" data-set="3" data-side="a" autocomplete="off">
-        <div class="pname">{{ active.team2.name }}</div>
+        <div class="pname">{{ active.team2.public_name }}</div>
         <input name="s1b" inputmode="numeric" pattern="[0-9]*" min="0" max="{{ max_points }}" value="{{ draft.s1b }}" data-set="1" data-side="b" autocomplete="off">
         <input name="s2b" inputmode="numeric" pattern="[0-9]*" min="0" max="{{ max_points }}" value="{{ draft.s2b }}" data-set="2" data-side="b" autocomplete="off">
         <input name="s3b" inputmode="numeric" pattern="[0-9]*" min="0" max="{{ max_points }}" value="{{ draft.s3b }}" data-set="3" data-side="b" autocomplete="off">
@@ -99,8 +99,8 @@
       <form method="post" action="{% url 'court_walkover' tournament.pk court sig active.pk %}" style="margin-top:0.6rem; display:grid; gap:0.5rem;"
             onsubmit="return confirm('{% filter escapejs %}{% trans "Record a walk-over (15-0, 15-0)?" %}{% endfilter %}');">
         {% csrf_token %}
-        <button type="submit" name="winner" value="{{ active.team1_id }}" class="btn btn-secondary big-btn">🏳 {% blocktrans with name=active.team1.name %}{{ name }} wins by walk-over{% endblocktrans %}</button>
-        <button type="submit" name="winner" value="{{ active.team2_id }}" class="btn btn-secondary big-btn">🏳 {% blocktrans with name=active.team2.name %}{{ name }} wins by walk-over{% endblocktrans %}</button>
+        <button type="submit" name="winner" value="{{ active.team1_id }}" class="btn btn-secondary big-btn">🏳 {% blocktrans with name=active.team1.public_name %}{{ name }} wins by walk-over{% endblocktrans %}</button>
+        <button type="submit" name="winner" value="{{ active.team2_id }}" class="btn btn-secondary big-btn">🏳 {% blocktrans with name=active.team2.public_name %}{{ name }} wins by walk-over{% endblocktrans %}</button>
       </form>
     </details>
 
@@ -131,7 +131,7 @@
       {% if m.court %}<span>· {% trans "Court" %} {{ m.court }}</span>{% endif %}
     </div>
     {% if m|podium %}<div style="margin-bottom:0.3rem;">{{ m|podium_badge }}</div>{% endif %}
-    <div class="c-players">{{ m.team1.name }}{{ m.team1|team_school }} <span class="vs">vs</span> {{ m.team2.name }}{{ m.team2|team_school }}</div>
+    <div class="c-players">{{ m.team1.public_name }}{{ m.team1|team_school }} <span class="vs">vs</span> {{ m.team2.public_name }}{{ m.team2|team_school }}</div>
     {% if m.is_suggested and m.is_advanced and plan.due %}
       <div class="c-adv">{% blocktrans with n=plan.due.match_number t=plan.due.scheduled_time|time:"H:i" %}The match planned on this court was #{{ n }} ({{ t }}){% endblocktrans %}: {{ plan.due_blockers|join:" · " }}</div>
     {% endif %}
@@ -155,8 +155,8 @@
       <form method="post" action="{% url 'court_walkover' tournament.pk court sig m.pk %}" style="margin-top:0.6rem; display:grid; gap:0.5rem;"
             onsubmit="return confirm('{% filter escapejs %}{% trans "Record a walk-over (15-0, 15-0)?" %}{% endfilter %}');">
         {% csrf_token %}
-        <button type="submit" name="winner" value="{{ m.team1_id }}" class="btn btn-secondary big-btn">🏳 {% blocktrans with name=m.team1.name %}{{ name }} wins by walk-over{% endblocktrans %}</button>
-        <button type="submit" name="winner" value="{{ m.team2_id }}" class="btn btn-secondary big-btn">🏳 {% blocktrans with name=m.team2.name %}{{ name }} wins by walk-over{% endblocktrans %}</button>
+        <button type="submit" name="winner" value="{{ m.team1_id }}" class="btn btn-secondary big-btn">🏳 {% blocktrans with name=m.team1.public_name %}{{ name }} wins by walk-over{% endblocktrans %}</button>
+        <button type="submit" name="winner" value="{{ m.team2_id }}" class="btn btn-secondary big-btn">🏳 {% blocktrans with name=m.team2.public_name %}{{ name }} wins by walk-over{% endblocktrans %}</button>
       </form>
     </details>
     {% endif %}
@@ -212,8 +212,8 @@
       el.classList.toggle('locked', decided);
     });
     var line = document.getElementById('winner-line');
-    if (wins[0] >= 2 && wins[0] > wins[1]) line.textContent = '🏆 {{ active.team1.name|escapejs }}';
-    else if (wins[1] >= 2 && wins[1] > wins[0]) line.textContent = '🏆 {{ active.team2.name|escapejs }}';
+    if (wins[0] >= 2 && wins[0] > wins[1]) line.textContent = '🏆 {{ active.team1.public_name|escapejs }}';
+    else if (wins[1] >= 2 && wins[1] > wins[0]) line.textContent = '🏆 {{ active.team2.public_name|escapejs }}';
     else line.textContent = '';
   }
   form.addEventListener('input', update);

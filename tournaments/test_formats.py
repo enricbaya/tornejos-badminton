@@ -15,7 +15,7 @@ from .tests import make_user
 
 def _teams(owner, spec):
     """spec: list of (name, gender)"""
-    return [Team.objects.create(player1=Player.objects.create(owner=owner, name=n, gender=g, has_arrived=True))
+    return [Team.objects.create(player1=Player.objects.create(owner=owner, name=n, gender=g))
             for n, g in spec]
 
 

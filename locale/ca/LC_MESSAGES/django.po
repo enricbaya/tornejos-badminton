@@ -5474,3 +5474,97 @@ msgstr ""
 #, python-format
 msgid "Match numbers sorted by schedule – %(n)s matches numbered from 1."
 msgstr "Partits renumerats segons l'horari: %(n)s partits des de l'1."
+
+#: players/models.py
+msgid "Public name"
+msgstr "Nom públic"
+
+#: players/models.py
+msgid ""
+"Name shown on the public pages, the big screen and the court page. Leave it "
+"empty to show the first name and the first surname only."
+msgstr ""
+"Nom que es veu a les pàgines públiques, a la pantalla gran i a la pàgina de "
+"pista. Deixa-ho buit per mostrar només el nom i el primer cognom."
+
+#: tournaments/corrections.py
+#, python-format
+msgid "These matches have to be played again: %(matches)s."
+msgstr "Aquests partits s'han de tornar a jugar: %(matches)s."
+
+#: tournaments/corrections.py
+#, python-format
+msgid "Other players go through now. Matches updated: %(matches)s."
+msgstr ""
+"Ara es classifiquen uns altres jugadors. Partits actualitzats: %(matches)s."
+
+#: tournaments/corrections.py
+#, python-format
+msgid ""
+"Check these matches: they have a player that was put by hand and has not "
+"been changed: %(matches)s."
+msgstr ""
+"Revisa aquests partits: tenen un jugador posat a mà i no s'ha canviat: "
+"%(matches)s."
+
+#: tournaments/corrections.py
+msgid ""
+"The final phase could not be checked: make sure that its players are the "
+"right ones."
+msgstr ""
+"No s'ha pogut comprovar la fase final: assegura't que els jugadors són els "
+"correctes."
+
+#: tournaments/models.py
+msgid "Attendance"
+msgstr "Assistència"
+
+#: tournaments/models.py
+msgid "Attendances"
+msgstr "Assistències"
+
+#: tournaments/views.py
+msgid "The players of this match are not known yet."
+msgstr "Encara no se sap qui jugarà aquest partit."
+
+#: tournaments/views.py
+msgid "Enter the score of the sets and the winner."
+msgstr "Escriu el resultat dels sets i qui ha guanyat."
+
+#: tournaments/views.py
+#, python-format
+msgid ""
+"The labels of %(names)s were not changed: its final phase does not match the"
+" current format and players."
+msgstr ""
+"No s'han canviat les etiquetes de %(names)s: la fase final no es correspon "
+"amb el format i els jugadors actuals."
+
+#: tournaments/views.py
+#, python-format
+msgid ""
+"\"%(name)s\" already has matches played or in progress, so its programme has"
+" not been generated again: the results would be lost. To start the whole "
+"tournament from scratch, use \"Reset match programme\" in the Maintenance "
+"tab."
+msgstr ""
+"«%(name)s» ja té partits jugats o en joc i, per no perdre els resultats, no "
+"s'ha tornat a generar el programa. Per començar tot el torneig de zero, fes "
+"servir «Reinicia el programa de partits», a la pestanya «Manteniment»."
+
+#: tournaments/templates/tournaments/partials/_correction_warning.html
+msgid "Nothing has been saved yet."
+msgstr "Encara no s'ha desat res."
+
+#: tournaments/templates/tournaments/partials/_correction_warning.html
+msgid ""
+"With this correction somebody else goes through, but these matches have "
+"already started:"
+msgstr ""
+"Amb aquesta correcció es classifica una altra persona, però aquests partits "
+"ja han començat:"
+
+#: tournaments/templates/tournaments/partials/_correction_warning.html
+msgid "Correct it, delete the results of these matches and play them again"
+msgstr ""
+"Corregeix-ho, esborra els resultats d'aquests partits i torna'ls a jugar"

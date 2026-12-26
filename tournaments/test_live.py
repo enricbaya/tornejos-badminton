@@ -9,12 +9,13 @@ from django.utils import timezone
 
 from players.models import Player, Team
 
+from .attendance import states, update
 from .models import Division, Match, Tournament, TournamentDay
-from .tests import make_user
+from .tests import check_in_everybody, make_user
 
 
 def _team(owner, name):
-    return Team.objects.create(player1=Player.objects.create(owner=owner, name=name, gender='M', has_arrived=True))
+    return Team.objects.create(player1=Player.objects.create(owner=owner, name=name, gender='M'))
 
 
 class CourtPlanTest(TestCase):
@@ -29,6 +30,7 @@ class CourtPlanTest(TestCase):
         self.d = Division.objects.create(tournament=self.t, name='Aleví', discipline='single', tournament_type='group')
         self.p = {n: _team(self.user, n) for n in 'ABCDEF'}
         self.d.teams.set(self.p.values())
+        check_in_everybody(self.t)
         now = timezone.now()
         mk = lambda n, a, b, court, mins: Match.objects.create(
             division=self.d, team1=self.p[a], team2=self.p[b], match_number=n, court=str(court),
@@ -105,8 +107,7 @@ class CourtPlanTest(TestCase):
         self.assertIn('court-indicators', data['courts'])
         # called → start on the court straight from the loudspeaker box (players are checked in)
         a = self.p['A'].player1
-        a.has_arrived = False
-        a.save()
+        update(self.t, a, arrived=False)
         self.c.post(reverse('match_mark_called', args=[self.m1.pk]))
         r = self.c.get(reverse('tournament_live', args=[self.t.pk]))
         self.assertIn('call-start', r.json()['side'])
@@ -114,7 +115,7 @@ class CourtPlanTest(TestCase):
                     {'court': '1', 'mark_arrived': '1', 'next': reverse('tournament_run', args=[self.t.pk])})
         self.m1.refresh_from_db()
         self.assertEqual((self.m1.status, self.m1.court), ('in_progress', '1'))
-        self.assertTrue(Player.objects.get(pk=a.pk).has_arrived)
+        self.assertIn(a.pk, states(self.t)[0])
         r = self.c.get(reverse('tournament_live', args=[self.t.pk]))
         self.assertEqual(r.json()['occupied'], ['1'])
 

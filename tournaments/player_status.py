@@ -125,15 +125,18 @@ def set_player_rest(match):
 # Guard: can a match start?
 # ---------------------------------------------------------------------------
 
-def check_match_startable(match, ignore_rest=False):
+def check_match_startable(match, ignore_rest=False, public=False):
     """
     Return a list of human-readable error strings if any player is busy.
     Empty list means the match can start.
 
     ``ignore_rest``: the judge table decided to start although a player has not finished
     the set rest (e.g. the player says they are ready). Playing / not arrived still block.
+    ``public``: write the players' public name (court page, open to anybody with the QR code).
     """
+    from .attendance import states
     playing_pks, resting = get_busy_info()
+    arrived, _withdrawn = states(match.division.tournament)
     now = timezone.now()
     errors = []
     for team in (match.team1, match.team2):
@@ -142,11 +145,12 @@ def check_match_startable(match, ignore_rest=False):
         for player in (team.player1, team.player2):
             if not player:
                 continue
+            name = player.public_name if public else player.name
             if player.pk in playing_pks:
-                errors.append(_('%(name)s is already playing a match') % {'name': player.name})
+                errors.append(_('%(name)s is already playing a match') % {'name': name})
             elif player.pk in resting and resting[player.pk] > now and not ignore_rest:
                 remaining = int((resting[player.pk] - now).total_seconds() // 60) + 1
-                errors.append(_('%(name)s is still resting (approx. %(min)s min)') % {'name': player.name, 'min': remaining})
-            elif not player.has_arrived:
-                errors.append(_('%(name)s has not arrived yet') % {'name': player.name})
+                errors.append(_('%(name)s is still resting (approx. %(min)s min)') % {'name': name, 'min': remaining})
+            elif player.pk not in arrived:
+                errors.append(_('%(name)s has not arrived yet') % {'name': name})
     return errors

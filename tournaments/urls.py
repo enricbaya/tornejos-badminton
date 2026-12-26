@@ -67,6 +67,7 @@ urlpatterns = [
     path('<int:pk>/bigscreen/', views.tournament_bigscreen, name='tournament_bigscreen'),
     path('<int:pk>/run/', views.tournament_run, name='tournament_run'),
     path('<int:pk>/reception/', day_views.tournament_reception, name='tournament_reception'),
+    path('<int:pk>/player/<int:player_pk>/arrived/', day_views.tournament_player_arrived, name='tournament_player_arrived'),
     path('<int:pk>/player/<int:player_pk>/withdraw/', day_views.tournament_player_withdraw, name='tournament_player_withdraw'),
     path('<int:pk>/player/<int:player_pk>/reinstate/', day_views.tournament_player_reinstate, name='tournament_player_reinstate'),
     path('<int:pk>/replan/', day_views.tournament_replan, name='tournament_replan'),

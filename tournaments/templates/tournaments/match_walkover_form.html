@@ -14,6 +14,7 @@
         <form method="post">
             {% csrf_token %}
             {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+            {% include 'tournaments/partials/_correction_warning.html' %}
             {% for field in form %}
             <div class="form-group">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>

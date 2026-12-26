@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, render
 from django.utils.translation import gettext as _
 
+from .attendance import annotate
 from .models import Match, Tournament
 
 MEDAL_NAMES = {'gold': "Gold", 'silver': "Silver", 'bronze': "Bronze"}
@@ -27,7 +28,7 @@ def tournament_medals(tournament):
 
 def tournament_summary(tournament):
     from .public_views import tournament_participants
-    players = tournament_participants(tournament)
+    players = annotate(tournament, tournament_participants(tournament))
     matches = Match.objects.filter(division__tournament=tournament)
     completed = matches.filter(status='completed').exclude(team2__isnull=True)
     starts = [m for m in matches.exclude(started_at__isnull=True).values_list('started_at', flat=True)]
@@ -86,7 +87,7 @@ def tournament_diplomas(request, pk):
                                          'category': d.name, 'subgroup': podium['label']})
     include_all = request.GET.get('all') == '1'
     if include_all:
-        for p in tournament_participants(tournament):
+        for p in annotate(tournament, tournament_participants(tournament)):
             if p.pk not in awarded and not p.withdrawn:
                 diplomas.append({'player': p, 'medal': '', 'place': _("For taking part"),
                                  'category': '', 'subgroup': ''})
@@ -122,7 +123,7 @@ def club_backup(request):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         players = [
-            {'name': p.name, 'age': p.age, 'gender': p.gender, 'division': p.division, 'school': p.school}
+            {'name': p.name, 'display_name': p.display_name, 'age': p.age, 'gender': p.gender, 'division': p.division, 'school': p.school}
             for p in Player.objects.filter(owner=request.user).order_by('name')
         ]
         z.writestr('jugadors.json', json.dumps(players, ensure_ascii=False, indent=2))

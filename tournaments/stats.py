@@ -7,10 +7,11 @@ from collections import defaultdict
 from statistics import median
 
 from django.core.cache import cache
-from django.db.models import Max, Q
+from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from .models import Match, Tournament
+from .attendance import annotate
+from .models import Match, MedalOverride, Tournament
 
 MEDAL_ORDER = {'gold': 0, 'silver': 1, 'bronze': 2}
 MEDAL_ICON = {'gold': '🥇', 'silver': '🥈', 'bronze': '🥉'}
@@ -102,11 +103,13 @@ def _finish(row):
 # ---------------------------------------------------------------------------
 
 def _fingerprint(tournament):
-    agg = Match.objects.filter(division__tournament=tournament).aggregate(
-        f=Max('finished_at'), n=Max('pk'))
-    done = Match.objects.filter(division__tournament=tournament, status='completed').count()
+    """Changes with every result, also when one is corrected, and with the manual medals."""
     import hashlib
-    return hashlib.sha1(f"{agg['f']}|{agg['n']}|{done}".encode()).hexdigest()[:16]
+    results = list(Match.objects.filter(division__tournament=tournament).order_by('pk')
+                   .values_list('pk', 'status', 'team1_id', 'team2_id', 'winner_id', 'score'))
+    manual = list(MedalOverride.objects.filter(division__tournament=tournament).order_by('pk')
+                  .values_list('division_id', 'subgroup', 'medal', 'order', 'team_id'))
+    return hashlib.sha1(repr((results, manual)).encode()).hexdigest()[:16]
 
 
 def medal_map(tournament):
@@ -311,7 +314,7 @@ def duration_stats(tournaments):
 def school_report(tournament):
     """[{name, players: [{player, categories, played, won, lost, medals}], totals}] sorted by school."""
     medals = medal_map(tournament)
-    players = _participants(tournament)
+    players = annotate(tournament, _participants(tournament))
     stats = defaultdict(_empty)
     for m in _completed_matches([tournament]):
         for team, own_is_team1 in ((m.team1, True), (m.team2, False)):
